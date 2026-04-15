@@ -47,17 +47,61 @@ class SaboriApp extends ConsumerWidget {
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         brightness: Brightness.light,
+        primary: primaryColor,
+        secondary: accentColor,
+        tertiary: secondaryColor,
       ),
       scaffoldBackgroundColor: lightBg,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-      ),
-      cardTheme: CardTheme(
-        elevation: 2,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+        backgroundColor: primaryColor,
+        foregroundColor: Colors.white,
+        titleTextStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: 20,
+          letterSpacing: 1.2,
         ),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 4,
+        shadowColor: primaryColor.withAlpha(80),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: accentColor.withAlpha(100), width: 1.5),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accentColor,
+          foregroundColor: Colors.black87,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: woodBrown, width: 2),
+          ),
+          elevation: 4,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: primaryColor,
+        indicatorColor: accentColor,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: Colors.black87, size: 28);
+          }
+          return IconThemeData(color: Colors.white.withAlpha(200), size: 24);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              color: Colors.white,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            );
+          }
+          return TextStyle(color: Colors.white.withAlpha(180), fontSize: 11);
+        }),
       ),
     );
   }
@@ -69,18 +113,63 @@ class SaboriApp extends ConsumerWidget {
         seedColor: primaryColor,
         brightness: Brightness.dark,
         surface: darkBg,
+        primary: secondaryColor,
+        secondary: accentColor,
+        tertiary: magicBlue,
       ),
       scaffoldBackgroundColor: darkBg,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-      ),
-      cardTheme: CardTheme(
-        elevation: 2,
-        color: darkCard,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+        backgroundColor: darkCard,
+        foregroundColor: accentColor,
+        titleTextStyle: TextStyle(
+          color: accentColor,
+          fontWeight: FontWeight.bold,
+          fontSize: 20,
+          letterSpacing: 1.2,
         ),
+      ),
+      cardTheme: CardThemeData(
+        elevation: 6,
+        color: darkCard,
+        shadowColor: Colors.black54,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: accentColor.withAlpha(120), width: 1.5),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: accentColor,
+          foregroundColor: Colors.black87,
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(color: woodBrown, width: 2),
+          ),
+          elevation: 6,
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: darkCard,
+        indicatorColor: accentColor,
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: Colors.black87, size: 28);
+          }
+          return IconThemeData(color: Colors.white.withAlpha(180), size: 24);
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return TextStyle(
+              color: accentColor,
+              fontWeight: FontWeight.bold,
+              fontSize: 12,
+            );
+          }
+          return TextStyle(color: Colors.white.withAlpha(150), fontSize: 11);
+        }),
       ),
     );
   }
@@ -104,10 +193,10 @@ class _MainNavigationState extends State<MainNavigation> {
   ];
 
   final _titles = const [
-    'ホーム 🦏',
-    'レポート 📊',
-    'チャレンジ 🎯',
-    '設定 ⚙️',
+    '🏰 ホーム',
+    '📜 冒険記録',
+    '⚔️ クエスト',
+    '🛡️ 装備設定',
   ];
 
   @override
@@ -124,24 +213,24 @@ class _MainNavigationState extends State<MainNavigation> {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'ホーム',
+            icon: Icon(Icons.castle_outlined),
+            selectedIcon: Icon(Icons.castle),
+            label: 'ギルド',
           ),
           NavigationDestination(
-            icon: Icon(Icons.bar_chart_outlined),
-            selectedIcon: Icon(Icons.bar_chart),
-            label: 'レポート',
+            icon: Icon(Icons.auto_stories_outlined),
+            selectedIcon: Icon(Icons.auto_stories),
+            label: '冒険記録',
           ),
           NavigationDestination(
-            icon: Icon(Icons.emoji_events_outlined),
-            selectedIcon: Icon(Icons.emoji_events),
-            label: 'チャレンジ',
+            icon: Icon(Icons.sports_kabaddi_outlined),
+            selectedIcon: Icon(Icons.sports_kabaddi),
+            label: 'クエスト',
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: '設定',
+            icon: Icon(Icons.shield_outlined),
+            selectedIcon: Icon(Icons.shield),
+            label: '装備',
           ),
         ],
       ),

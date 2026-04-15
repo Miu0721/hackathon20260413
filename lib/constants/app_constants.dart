@@ -109,9 +109,16 @@ const int defaultTimeLimitMinutes = 30;
 /// デフォルト通知間隔（分）
 const int defaultNotificationIntervalMinutes = 5;
 
-/// アプリテーマカラー
-const Color primaryColor = Color(0xFF6B7B3C); // サイをイメージした落ち着いたグリーン
-const Color accentColor = Color(0xFFE8A87C); // ウォームオレンジ
-const Color darkBg = Color(0xFF1A1A2E);
-const Color darkCard = Color(0xFF16213E);
-const Color lightBg = Color(0xFFF5F5F5);
+/// アプリテーマカラー - RPG・自然テーマ
+const Color primaryColor = Color(0xFF1B4332); // ディープフォレスト
+const Color accentColor = Color(0xFFD4AF37); // アンティークゴールド（宝物）
+const Color secondaryColor = Color(0xFF40916C); // エルフグリーン
+const Color questColor = Color(0xFFB5179E); // マジックパープル（クエスト）
+const Color expBarColor = Color(0xFFFFD700); // ゴールド経験値バー
+const Color darkBg = Color(0xFF0D1B0F); // ダンジョンダーク
+const Color darkCard = Color(0xFF1A3A1A); // シャドウフォレスト
+const Color lightBg = Color(0xFFC5E1A5); // モスグリーン背景
+const Color woodBrown = Color(0xFF6B4423); // オークウッド
+const Color stoneGray = Color(0xFF4A5568); // ストーングレー（UI装飾用）
+const Color magicBlue = Color(0xFF4299E1); // マジックブルー（スキル・特殊効果）
+const Color rarityGold = Color(0xFFFFE066); // レアリティゴールド
