@@ -6,8 +6,8 @@ import 'providers/app_providers.dart';
 import 'services/notification_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
-import 'screens/report_screen.dart';
-import 'screens/challenge_screen.dart';
+import 'screens/analysis_screen.dart';
+import 'screens/ranking_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -187,16 +187,16 @@ class _MainNavigationState extends State<MainNavigation> {
 
   final _screens = const [
     HomeScreen(),
-    ReportScreen(),
-    ChallengeScreen(),
+    AnalysisScreen(),
+    RankingScreen(),
     SettingsScreen(),
   ];
 
   final _titles = const [
     '🏰 ホーム',
-    '📜 冒険記録',
-    '⚔️ クエスト',
-    '🛡️ 装備設定',
+    '📊 分析',
+    '🏆 ランキング',
+    '🛡️ 設定',
   ];
 
   @override
@@ -213,24 +213,24 @@ class _MainNavigationState extends State<MainNavigation> {
         },
         destinations: const [
           NavigationDestination(
-            icon: Icon(Icons.castle_outlined),
-            selectedIcon: Icon(Icons.castle),
-            label: 'ギルド',
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'ホーム',
           ),
           NavigationDestination(
-            icon: Icon(Icons.auto_stories_outlined),
-            selectedIcon: Icon(Icons.auto_stories),
-            label: '冒険記録',
+            icon: Icon(Icons.analytics_outlined),
+            selectedIcon: Icon(Icons.analytics),
+            label: '分析',
           ),
           NavigationDestination(
-            icon: Icon(Icons.sports_kabaddi_outlined),
-            selectedIcon: Icon(Icons.sports_kabaddi),
-            label: 'クエスト',
+            icon: Icon(Icons.leaderboard_outlined),
+            selectedIcon: Icon(Icons.leaderboard),
+            label: 'ランキング',
           ),
           NavigationDestination(
-            icon: Icon(Icons.shield_outlined),
-            selectedIcon: Icon(Icons.shield),
-            label: '装備',
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings),
+            label: '設定',
           ),
         ],
       ),
