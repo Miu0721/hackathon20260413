@@ -1,15 +1,20 @@
 import 'package:flutter/material.dart';
 
-/// サイのキャラクターWidget
+/// サイのキャラクター画像Widget
+///
+/// [imagePath] に画像アセットパスを渡す。
+/// 画像が読み込めない場合はプレースホルダーアイコンを表示する。
 class RhinoCharacter extends StatelessWidget {
   final double size;
   final String? message;
-  final bool isAngry;
+  final String? imagePath;
+  final bool isAngry; // 後方互換のため残す
 
   const RhinoCharacter({
     super.key,
     this.size = 120,
     this.message,
+    this.imagePath,
     this.isAngry = false,
   });
 
@@ -23,33 +28,59 @@ class RhinoCharacter extends StatelessWidget {
           height: size,
           decoration: BoxDecoration(
             color: isAngry
-                ? Colors.red.withValues(alpha: 0.1)
-                : Colors.green.withValues(alpha: 0.1),
+                ? Colors.red.withValues(alpha: 0.08)
+                : Colors.green.withValues(alpha: 0.08),
             shape: BoxShape.circle,
           ),
-          child: Center(
-            child: Text(
-              isAngry ? '🦏💢' : '🦏',
-              style: TextStyle(fontSize: size * 0.5),
-            ),
+          child: ClipOval(
+            child: imagePath != null
+                ? Image.asset(
+                    imagePath!,
+                    width: size,
+                    height: size,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _placeholder(size),
+                  )
+                : _placeholder(size),
           ),
         ),
         if (message != null) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            constraints: const BoxConstraints(maxWidth: 260),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
             decoration: BoxDecoration(
               color: Theme.of(context).colorScheme.surfaceContainerHighest,
               borderRadius: BorderRadius.circular(16),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 4,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: Text(
               message!,
-              style: Theme.of(context).textTheme.bodyMedium,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    height: 1.4,
+                  ),
               textAlign: TextAlign.center,
             ),
           ),
         ],
       ],
+    );
+  }
+
+  /// 画像が無い場合のプレースホルダー
+  static Widget _placeholder(double size) {
+    return Center(
+      child: Icon(
+        Icons.pets,
+        size: size * 0.45,
+        color: Colors.grey.shade400,
+      ),
     );
   }
 }

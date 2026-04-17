@@ -3,9 +3,11 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_constants.dart';
+import '../constants/rhino_assets.dart';
 import '../models/app_usage.dart';
 import '../providers/app_providers.dart';
 import '../services/analytics_service.dart';
+import '../widgets/common_widgets.dart';
 
 /// 分析データプロバイダー（デモデータ → 将来はDBから取得）
 final analyticsDataProvider = Provider<List<DailyUsageSummary>>((ref) {
@@ -61,30 +63,25 @@ class AnalysisScreen extends ConsumerWidget {
   Widget _buildHealthScoreCard(BuildContext context, AnalyticsReport report) {
     final score = report.healthScore;
     Color scoreColor;
-    String emoji;
     String label;
     String advice;
 
     if (score >= 80) {
       scoreColor = Colors.green;
-      emoji = '🦏✨';
-      label = 'とても良い！';
-      advice = 'この調子を続けるサイ！';
+      label = 'とても良い';
+      advice = 'すばらしいペースサイ！このまま続けるサイ';
     } else if (score >= 60) {
       scoreColor = Colors.lightGreen;
-      emoji = '🦏👍';
       label = 'まあまあ良い';
-      advice = 'あと少しでサイコーサイ！';
+      advice = 'あと少し意識すれば完璧サイ';
     } else if (score >= 40) {
       scoreColor = Colors.orange;
-      emoji = '🦏💦';
-      label = 'もう少しがんばろう';
-      advice = '少しずつ減らしていくサイ';
+      label = '改善の余地あり';
+      advice = '1日10分減らすことから始めるサイ';
     } else {
       scoreColor = Colors.red;
-      emoji = '🦏💢';
-      label = 'がんばりどき！';
-      advice = '今日から変わるサイ！';
+      label = '要改善';
+      advice = 'まずは通知オフで「つい開く」を減らすサイ';
     }
 
     return Card(
@@ -92,8 +89,28 @@ class AnalysisScreen extends ConsumerWidget {
         padding: const EdgeInsets.all(24),
         child: Column(
           children: [
-            Text(emoji, style: const TextStyle(fontSize: 48)),
-            const SizedBox(height: 8),
+            // 博士風サイの画像
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                RhinoCharacter(
+                  size: 72,
+                  imagePath: RhinoAssets.doctor,
+                ),
+                const SizedBox(width: 12),
+                Flexible(
+                  child: Text(
+                    advice,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                          color: scoreColor,
+                          height: 1.4,
+                        ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             Text(
               'あなたのスマホ習慣スコア',
               style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -182,17 +199,13 @@ class AnalysisScreen extends ConsumerWidget {
           children: [
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: Colors.amber.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.lightbulb, color: Colors.amber, size: 22),
+                RhinoCharacter(
+                  size: 44,
+                  imagePath: RhinoAssets.doctor,
                 ),
                 const SizedBox(width: 10),
                 Text(
-                  'サイからのアドバイス',
+                  'サイ博士の一言',
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.bold,
                       ),
@@ -200,25 +213,24 @@ class AnalysisScreen extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: 14),
-            ...report.insights.map((insight) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withValues(alpha: 0.5),
-                      borderRadius: BorderRadius.circular(10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              decoration: BoxDecoration(
+                color: Theme.of(context)
+                    .colorScheme
+                    .surfaceContainerHighest
+                    .withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                _doctorOneLineAdvice(report),
+                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      height: 1.5,
+                      fontWeight: FontWeight.w500,
                     ),
-                    child: Text(
-                      insight,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                            height: 1.5,
-                          ),
-                    ),
-                  ),
-                )),
+              ),
+            ),
           ],
         ),
       ),
@@ -1329,6 +1341,34 @@ class AnalysisScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  /// 博士コメント: 状況に応じた1文アドバイス
+  String _doctorOneLineAdvice(AnalyticsReport report) {
+    final trend = report.trend;
+    final stats = report.overallStats;
+    final session = report.sessionAnalysis;
+    final score = report.healthScore;
+
+    if (score >= 80 && trend.trendDirection == 'decreasing') {
+      return '使用時間が着実に減ってきてるサイ — この習慣を維持するサイ！';
+    }
+    if (score >= 80) {
+      return '目標をしっかり守れてるサイ — すばらしい自己管理サイ！';
+    }
+    if (trend.trendDirection == 'increasing') {
+      return '最近SNS時間が増加傾向サイ — 通知オフで「つい開く」を防ぐサイ';
+    }
+    if (session.usagePattern == 'binge') {
+      return '1回の利用が長めサイ — 開く前に「5分だけ」タイマーを試すサイ';
+    }
+    if (session.usagePattern == 'frequent') {
+      return 'こまめに開く癖があるサイ — 通知オフで開く回数を減らすサイ';
+    }
+    if (stats.mean > stats.median * 1.3) {
+      return '使いすぎる日のムラがあるサイ — 休日の過ごし方を工夫するサイ';
+    }
+    return 'バランスは悪くないサイ — あと少し意識すれば理想的サイ';
   }
 }
 

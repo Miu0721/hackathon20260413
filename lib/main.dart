@@ -193,17 +193,30 @@ class _MainNavigationState extends State<MainNavigation> {
   ];
 
   final _titles = const [
-    '🏰 ホーム',
-    '📊 分析',
-    '🏆 ランキング',
-    '🛡️ 設定',
+    'ホーム',
+    '分析',
+    'ランキング',
+    '設定',
   ];
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(_titles[_currentIndex]),
+        title: Text(
+          _titles[_currentIndex],
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.3,
+            color: isDark ? Colors.white70 : Colors.grey.shade600,
+          ),
+        ),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+        elevation: 0,
+        scrolledUnderElevation: 0.5,
       ),
       body: _screens[_currentIndex],
       bottomNavigationBar: NavigationBar(

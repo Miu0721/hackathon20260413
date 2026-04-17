@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_constants.dart';
+import '../constants/rhino_assets.dart';
 import '../models/app_usage.dart';
 import '../widgets/common_widgets.dart';
 
@@ -123,12 +124,35 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
-          // ヘッダー
-          Center(
-            child: RhinoCharacter(
-              size: 80,
-              message: 'みんなの頑張りを見てみよう🦏',
-            ),
+          // ヘッダー: 闘争心のあるサイ
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'ランキング',
+                      style:
+                          Theme.of(context).textTheme.headlineSmall?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'みんなと競い合うサイ！負けないサイ！',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.grey.shade600,
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+              RhinoCharacter(
+                size: 80,
+                imagePath: RhinoAssets.fighter,
+              ),
+            ],
           ),
           const SizedBox(height: 16),
 
