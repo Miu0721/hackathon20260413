@@ -95,6 +95,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // 挨拶
+            _GreetingHeader(),
+            const SizedBox(height: 12),
+
             // デバッグバナー
             if (debugState != 0) _buildDebugBanner(context),
 
@@ -189,6 +193,58 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+// ================================================================
+// 挨拶ヘッダー
+// ================================================================
+class _GreetingHeader extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final userName = ref.watch(userNameProvider);
+    final userGoal = ref.watch(userGoalProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+
+    final hour = DateTime.now().hour;
+    final greeting = hour < 12 ? 'おはようございます' : hour < 18 ? 'こんにちは' : 'こんばんは';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            userName.isNotEmpty ? '$greeting、${userName}さん' : greeting,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: isDark ? Colors.white : Colors.black87,
+            ),
+          ),
+          if (userGoal.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Row(
+              children: [
+                Icon(Icons.flag, size: 14, color: isDark ? accentColor : primaryColor),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Text(
+                    userGoal,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: isDark ? Colors.white54 : Colors.black54,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
       ),
     );
   }

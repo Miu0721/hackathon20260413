@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:amplify_flutter/amplify_flutter.dart';
+import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
+import 'amplifyconfiguration.dart';
 import 'firebase_options.dart';
 import 'constants/app_constants.dart';
 import 'providers/app_providers.dart';
@@ -11,6 +14,7 @@ import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/analysis_screen.dart';
 import 'screens/ranking_screen.dart';
+import 'screens/login_screen.dart';
 
 // バックグラウンドメッセージハンドラ（トップレベル関数にする必要あり）
 @pragma('vm:entry-point')
@@ -27,6 +31,9 @@ void main() async {
 
   // バックグラウンドハンドラを登録
   FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // Amplify初期化
+  await _configureAmplify();
 
   // 通知サービス初期化
   await NotificationService.initialize();
@@ -46,6 +53,12 @@ void main() async {
   );
 }
 
+Future<void> _configureAmplify() async {
+  final authPlugin = AmplifyAuthCognito();
+  await Amplify.addPlugin(authPlugin);
+  await Amplify.configure(amplifyconfig);
+}
+
 class SaboriApp extends ConsumerWidget {
   const SaboriApp({super.key});
 
@@ -59,7 +72,7 @@ class SaboriApp extends ConsumerWidget {
       theme: _buildLightTheme(),
       darkTheme: _buildDarkTheme(),
       themeMode: isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      home: const MainNavigation(),
+      home: const AuthWrapper(),
     );
   }
 
@@ -194,6 +207,41 @@ class SaboriApp extends ConsumerWidget {
         }),
       ),
     );
+  }
+}
+
+class AuthWrapper extends StatefulWidget {
+  const AuthWrapper({super.key});
+
+  @override
+  State<AuthWrapper> createState() => _AuthWrapperState();
+}
+
+class _AuthWrapperState extends State<AuthWrapper> {
+  bool _isLoading = true;
+  bool _isSignedIn = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAuthStatus();
+  }
+
+  Future<void> _checkAuthStatus() async {
+    try {
+      await Amplify.Auth.getCurrentUser();
+      setState(() { _isSignedIn = true; _isLoading = false; });
+    } catch (_) {
+      setState(() { _isSignedIn = false; _isLoading = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return _isSignedIn ? const MainNavigation() : const LoginScreen();
   }
 }
 

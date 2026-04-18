@@ -269,3 +269,39 @@ final totalUsageProvider = Provider<Duration>((ref) {
     (sum, u) => sum + u.usageTime,
   );
 });
+
+/// ユーザー名
+final userNameProvider =
+    StateNotifierProvider<UserNameNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return UserNameNotifier(prefs);
+});
+
+class UserNameNotifier extends StateNotifier<String> {
+  final SharedPreferences _prefs;
+
+  UserNameNotifier(this._prefs) : super(_prefs.getString('userName') ?? '');
+
+  void setName(String name) {
+    state = name;
+    _prefs.setString('userName', name);
+  }
+}
+
+/// ユーザー目標
+final userGoalProvider =
+    StateNotifierProvider<UserGoalNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return UserGoalNotifier(prefs);
+});
+
+class UserGoalNotifier extends StateNotifier<String> {
+  final SharedPreferences _prefs;
+
+  UserGoalNotifier(this._prefs) : super(_prefs.getString('userGoal') ?? '');
+
+  void setGoal(String goal) {
+    state = goal;
+    _prefs.setString('userGoal', goal);
+  }
+}

@@ -20,20 +20,16 @@ dependencies:
   installed_apps: ^1.5.0
   firebase_core: ^3.13.0
   firebase_messaging: ^15.2.5
+  amplify_flutter: ^2.5.0
+  amplify_auth_cognito: ^2.5.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
 
-# The following section is specific to Flutter packages.
 flutter:
-
-  # The following line ensures that the Material Icons font is
-  # included with your application, so that you can use the icons in
-  # the material Icons class.
   uses-material-design: true
-
   assets:
     - assets/sounds/
     - assets/images/rhino/
