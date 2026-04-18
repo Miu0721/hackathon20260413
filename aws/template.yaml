@@ -1,0 +1,380 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Sabori App Backend - DynamoDB + Lambda + API Gateway + SNS + Bedrock
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        RANKINGS_TABLE: !Ref RankingsTable
+        USAGE_TABLE: !Ref UsageTable
+        CHALLENGES_TABLE: !Ref ChallengesTable
+        DEVICES_TABLE: !Ref DevicesTable
+        SCREENSHOTS_BUCKET: !Ref ScreenshotsBucket
+        PLATFORM_APP_ARN: !Ref FCMPlatformApp
+        TOPIC_ARN: !Ref BroadcastTopic
+
+Parameters:
+  FCMServerKey:
+    Type: String
+    Description: Firebase Cloud Messaging Server Key
+    Default: ''
+    NoEcho: true
+
+Resources:
+  # ══════════════════════════════════════════════════════════════
+  # DynamoDB Tables
+  # ══════════════════════════════════════════════════════════════
+  RankingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-rankings
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: efficiencyScore
+          AttributeType: N
+        - AttributeName: weeklyTotalMinutes
+          AttributeType: N
+        - AttributeName: streakDays
+          AttributeType: N
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: score-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: efficiencyScore
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: minutes-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: weeklyTotalMinutes
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: streak-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: streakDays
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UsageTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-usage
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: date
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: date
+          KeyType: RANGE
+
+  ChallengesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-challenges
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: challengeId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: challengeId
+          KeyType: RANGE
+
+  DevicesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-devices
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+
+  # ══════════════════════════════════════════════════════════════
+  # S3 Bucket (Screenshots for VLM)
+  # ══════════════════════════════════════════════════════════════
+  ScreenshotsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub 'sabori-screenshots-${AWS::AccountId}'
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldScreenshots
+            Status: Enabled
+            ExpirationInDays: 7
+      CorsConfiguration:
+        CorsRules:
+          - AllowedHeaders: ['*']
+            AllowedMethods: [PUT, GET]
+            AllowedOrigins: ['*']
+            MaxAge: 3600
+
+  # ══════════════════════════════════════════════════════════════
+  # SNS (Push Notifications)
+  # ══════════════════════════════════════════════════════════════
+  FCMPlatformApp:
+    Type: AWS::SNS::PlatformApplication
+    Properties:
+      Name: sabori-fcm
+      Platform: GCM
+      Attributes:
+        PlatformCredential: !Ref FCMServerKey
+
+  BroadcastTopic:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: sabori-broadcast
+      DisplayName: Sabori App Notifications
+
+  # ══════════════════════════════════════════════════════════════
+  # API Gateway
+  # ══════════════════════════════════════════════════════════════
+  SaboriApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowOrigin: "'*'"
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+
+  # ══════════════════════════════════════════════════════════════
+  # Lambda Functions - Rankings
+  # ══════════════════════════════════════════════════════════════
+  GetRankingsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: rankings.get_rankings
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref RankingsTable
+      Events:
+        GetRankings:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /rankings
+            Method: GET
+
+  SubmitRankingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: rankings.submit_ranking
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RankingsTable
+      Events:
+        SubmitRanking:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /rankings
+            Method: POST
+
+  # ══════════════════════════════════════════════════════════════
+  # Lambda Functions - Usage
+  # ══════════════════════════════════════════════════════════════
+  SubmitUsageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: usage.submit_usage
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsageTable
+      Events:
+        SubmitUsage:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /usage
+            Method: POST
+
+  # ══════════════════════════════════════════════════════════════
+  # Lambda Functions - Challenges
+  # ══════════════════════════════════════════════════════════════
+  SubmitChallengeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: challenges.submit_challenge
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ChallengesTable
+      Events:
+        SubmitChallenge:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /challenges
+            Method: POST
+
+  # ══════════════════════════════════════════════════════════════
+  # Lambda Functions - Push Notifications
+  # ══════════════════════════════════════════════════════════════
+  RegisterDeviceFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: notifications.register_device
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref DevicesTable
+        - SNSCrudPolicy:
+            TopicName: !GetAtt BroadcastTopic.TopicName
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sns:CreatePlatformEndpoint
+              Resource: !Ref FCMPlatformApp
+      Events:
+        RegisterDevice:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /devices/register
+            Method: POST
+
+  SendNotificationFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: notifications.send_notification
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref DevicesTable
+        - Statement:
+            - Effect: Allow
+              Action:
+                - sns:Publish
+              Resource: '*'
+      Events:
+        SendNotification:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /notifications/send
+            Method: POST
+
+  SendBroadcastFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: notifications.send_broadcast
+      Policies:
+        - SNSPublishMessagePolicy:
+            TopicName: !GetAtt BroadcastTopic.TopicName
+      Events:
+        SendBroadcast:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /notifications/broadcast
+            Method: POST
+
+  # ══════════════════════════════════════════════════════════════
+  # Lambda Functions - AI Monitor (Bedrock VLM)
+  # ══════════════════════════════════════════════════════════════
+  AnalyzeScreenshotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: ai_monitor.analyze_screenshot
+      Timeout: 60
+      MemorySize: 512
+      Policies:
+        - S3ReadPolicy:
+            BucketName: !Ref ScreenshotsBucket
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: 'arn:aws:bedrock:*::foundation-model/anthropic.*'
+      Events:
+        AnalyzeScreenshot:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /ai/analyze-screenshot
+            Method: POST
+
+  RealtimeMonitorFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: ai_monitor.realtime_monitor
+      Timeout: 45
+      MemorySize: 512
+      Policies:
+        - Statement:
+            - Effect: Allow
+              Action:
+                - bedrock:InvokeModel
+              Resource: 'arn:aws:bedrock:*::foundation-model/anthropic.*'
+      Events:
+        RealtimeMonitor:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /ai/realtime-monitor
+            Method: POST
+
+  UploadScreenshotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: ai_monitor.upload_screenshot
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref ScreenshotsBucket
+      Events:
+        UploadScreenshot:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /ai/upload-url
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${SaboriApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  RankingsTableName:
+    Value: !Ref RankingsTable
+  UsageTableName:
+    Value: !Ref UsageTable
+  ChallengesTableName:
+    Value: !Ref ChallengesTable
+  DevicesTableName:
+    Value: !Ref DevicesTable
+  ScreenshotsBucketName:
+    Value: !Ref ScreenshotsBucket
+  BroadcastTopicArn:
+    Value: !Ref BroadcastTopic

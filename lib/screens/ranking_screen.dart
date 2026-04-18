@@ -3,62 +3,33 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../constants/app_constants.dart';
 import '../constants/rhino_assets.dart';
 import '../models/app_usage.dart';
+import '../providers/app_providers.dart';
 import '../widgets/common_widgets.dart';
 
-// ---------------------------------------------------------------------------
-// データプロバイダー
-// ---------------------------------------------------------------------------
-
-final rankingDataProvider = Provider<List<UserRankingData>>((ref) {
-  return _generateDemoRanking();
-});
-
-List<UserRankingData> _generateDemoRanking() {
-  return const [
-    UserRankingData(userId: 'user_001', displayName: 'サイ太郎', weeklyTotalMinutes: 85, streakDays: 14, efficiencyScore: 92.4),
-    UserRankingData(userId: 'user_002', displayName: 'ホーン花子', weeklyTotalMinutes: 120, streakDays: 10, efficiencyScore: 85.1),
-    UserRankingData(userId: 'user_003', displayName: '角の助', weeklyTotalMinutes: 150, streakDays: 7, efficiencyScore: 78.8),
-    UserRankingData(userId: 'user_you', displayName: 'あなた', weeklyTotalMinutes: 180, streakDays: 5, efficiencyScore: 72.3),
-    UserRankingData(userId: 'user_004', displayName: 'リノ次郎', weeklyTotalMinutes: 210, streakDays: 3, efficiencyScore: 65.0),
-    UserRankingData(userId: 'user_005', displayName: 'SNS大好き子', weeklyTotalMinutes: 275, streakDays: 2, efficiencyScore: 51.7),
-    UserRankingData(userId: 'user_006', displayName: 'まったり勢', weeklyTotalMinutes: 290, streakDays: 1, efficiencyScore: 44.2),
-    UserRankingData(userId: 'user_007', displayName: 'タイムイーター', weeklyTotalMinutes: 320, streakDays: 1, efficiencyScore: 38.5),
-    UserRankingData(userId: 'user_008', displayName: 'ながらスマホ', weeklyTotalMinutes: 365, streakDays: 0, efficiencyScore: 30.9),
-    UserRankingData(userId: 'user_009', displayName: 'エンドレス太郎', weeklyTotalMinutes: 390, streakDays: 0, efficiencyScore: 25.3),
-    UserRankingData(userId: 'user_010', displayName: '通知の奴隷', weeklyTotalMinutes: 410, streakDays: 0, efficiencyScore: 22.1),
-    UserRankingData(userId: 'user_011', displayName: 'スマホの虫', weeklyTotalMinutes: 450, streakDays: 0, efficiencyScore: 15.6),
-  ];
-}
-
-// ---------------------------------------------------------------------------
-// 表示件数上限
-// ---------------------------------------------------------------------------
 const _maxVisibleRows = 10;
 
-// ---------------------------------------------------------------------------
-// タブ定義
-// ---------------------------------------------------------------------------
 class _RankingTab {
   final String label;
   final IconData icon;
   final String subtitle;
+  final String sortKey;
   final List<UserRankingData> Function(List<UserRankingData>) sorter;
   final String Function(UserRankingData) valueBuilder;
   final Color Function(UserRankingData) colorBuilder;
+  final String unit;
 
   const _RankingTab({
     required this.label,
     required this.icon,
     required this.subtitle,
+    required this.sortKey,
     required this.sorter,
     required this.valueBuilder,
     required this.colorBuilder,
+    this.unit = '',
   });
 }
 
-// ---------------------------------------------------------------------------
-// Screen
-// ---------------------------------------------------------------------------
 class RankingScreen extends ConsumerStatefulWidget {
   const RankingScreen({super.key});
 
@@ -66,124 +37,210 @@ class RankingScreen extends ConsumerStatefulWidget {
   ConsumerState<RankingScreen> createState() => _RankingScreenState();
 }
 
-class _RankingScreenState extends ConsumerState<RankingScreen> {
+class _RankingScreenState extends ConsumerState<RankingScreen>
+    with SingleTickerProviderStateMixin {
   int _selectedIndex = 0;
+  late AnimationController _animController;
+  late Animation<double> _fadeAnim;
 
   late final List<_RankingTab> _tabs = [
     _RankingTab(
       label: 'スコア',
-      icon: Icons.emoji_events,
+      icon: Icons.emoji_events_rounded,
       subtitle: 'スコアが高いほど SNS を上手に管理できています',
+      sortKey: 'efficiencyScore',
       sorter: (list) => List.from(list)
         ..sort((a, b) => b.efficiencyScore.compareTo(a.efficiencyScore)),
-      valueBuilder: (u) => '${u.efficiencyScore.toStringAsFixed(1)}点',
+      valueBuilder: (u) => u.efficiencyScore.toStringAsFixed(1),
       colorBuilder: (u) => u.efficiencyScore >= 80
-          ? Colors.green
+          ? const Color(0xFF2E7D32)
           : u.efficiencyScore >= 50
-              ? Colors.orange
-              : Colors.red,
+              ? const Color(0xFFE65100)
+              : const Color(0xFFC62828),
+      unit: '点',
     ),
     _RankingTab(
       label: '使用時間',
-      icon: Icons.access_time,
+      icon: Icons.timer_rounded,
       subtitle: '今週の使用時間が少ない人ほど上位です',
+      sortKey: 'weeklyTotalMinutes',
       sorter: (list) => List.from(list)
         ..sort((a, b) => a.weeklyTotalMinutes.compareTo(b.weeklyTotalMinutes)),
       valueBuilder: (u) => _formatMinutes(u.weeklyTotalMinutes),
       colorBuilder: (u) => u.weeklyTotalMinutes < 150
-          ? Colors.green
+          ? const Color(0xFF2E7D32)
           : u.weeklyTotalMinutes < 300
-              ? Colors.orange
-              : Colors.red,
+              ? const Color(0xFFE65100)
+              : const Color(0xFFC62828),
     ),
     _RankingTab(
       label: '連続達成',
-      icon: Icons.local_fire_department,
+      icon: Icons.local_fire_department_rounded,
       subtitle: '目標を連続で達成した日数のランキングです',
+      sortKey: 'streakDays',
       sorter: (list) => List.from(list)
         ..sort((a, b) => b.streakDays.compareTo(a.streakDays)),
-      valueBuilder: (u) => '${u.streakDays}日',
+      valueBuilder: (u) => '${u.streakDays}',
       colorBuilder: (u) => u.streakDays >= 7
-          ? Colors.green
+          ? const Color(0xFF2E7D32)
           : u.streakDays >= 3
-              ? Colors.orange
-              : Colors.grey,
+              ? const Color(0xFFE65100)
+              : stoneGray,
+      unit: '日',
     ),
   ];
 
-  // -------------------------------------------------------------------
-  // build
-  // -------------------------------------------------------------------
+  @override
+  void initState() {
+    super.initState();
+    _animController = AnimationController(
+      duration: const Duration(milliseconds: 400),
+      vsync: this,
+    );
+    _fadeAnim = CurvedAnimation(parent: _animController, curve: Curves.easeOut);
+    _animController.forward();
+  }
+
+  @override
+  void dispose() {
+    _animController.dispose();
+    super.dispose();
+  }
+
+  void _switchTab(int index) {
+    if (index == _selectedIndex) return;
+    _animController.reset();
+    setState(() => _selectedIndex = index);
+    ref.read(rankingDataProvider.notifier).fetch(sortBy: _tabs[index].sortKey);
+    _animController.forward();
+  }
+
+  Future<void> _onRefresh() async {
+    await ref
+        .read(rankingDataProvider.notifier)
+        .fetch(sortBy: _tabs[_selectedIndex].sortKey);
+  }
+
   @override
   Widget build(BuildContext context) {
-    final rankings = ref.watch(rankingDataProvider);
+    final rankingAsync = ref.watch(rankingDataProvider);
     final tab = _tabs[_selectedIndex];
-    final sorted = tab.sorter(rankings);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: Column(
+    return RefreshIndicator(
+      onRefresh: _onRefresh,
+      color: accentColor,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+        child: Column(
+          children: [
+            _buildHeader(context),
+            const SizedBox(height: 16),
+            _buildTabBar(context),
+            const SizedBox(height: 6),
+            _buildSubtitle(context, tab),
+            const SizedBox(height: 16),
+            FadeTransition(
+              opacity: _fadeAnim,
+              child: rankingAsync.when(
+                loading: () => const Padding(
+                  padding: EdgeInsets.all(60),
+                  child: CircularProgressIndicator(),
+                ),
+                error: (e, _) => _buildErrorState(context),
+                data: (rankings) {
+                  final sorted = tab.sorter(rankings);
+                  return Column(
+                    children: [
+                      if (sorted.length >= 3)
+                        _buildPodium(context, sorted, tab),
+                      const SizedBox(height: 16),
+                      if (sorted.length > 3)
+                        _buildRankingList(context, sorted, tab),
+                      const SizedBox(height: 16),
+                      _buildGlobalStats(context, rankings),
+                      const SizedBox(height: 16),
+                      _buildMyRankCard(context, sorted),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildHeader(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: isDark
+              ? [const Color(0xFF1A3A1A), const Color(0xFF0D2818)]
+              : [primaryColor.withValues(alpha: 0.08), accentColor.withValues(alpha: 0.05)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: accentColor.withValues(alpha: isDark ? 0.3 : 0.15),
+          width: 1.5,
+        ),
+      ),
+      child: Row(
         children: [
-          // ヘッダー: 闘争心のあるサイ
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: accentColor.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: const Icon(Icons.leaderboard_rounded, color: accentColor, size: 24),
+                    ),
+                    const SizedBox(width: 12),
                     Text(
                       'ランキング',
-                      style:
-                          Theme.of(context).textTheme.headlineSmall?.copyWith(
-                                fontWeight: FontWeight.bold,
-                              ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'みんなと競い合うサイ！負けないサイ！',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: Colors.grey.shade600,
+                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.5,
                           ),
                     ),
                   ],
                 ),
-              ),
-              RhinoCharacter(
-                size: 80,
-                imagePath: RhinoAssets.fighter,
-              ),
-            ],
+                const SizedBox(height: 8),
+                Text(
+                  'みんなと競い合うサイ！負けないサイ！',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: isDark ? Colors.white60 : Colors.grey.shade600,
+                        height: 1.4,
+                      ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 16),
-
-          // タブ切り替え
-          _buildSegmentControl(context),
-          const SizedBox(height: 20),
-
-          // 表彰台
-          if (sorted.length >= 3) _buildPodium(context, sorted, tab),
-          const SizedBox(height: 16),
-
-          // 4 位以降リスト（上位 + 自分）
-          if (sorted.length > 3) _buildRankingList(context, sorted, tab),
-          const SizedBox(height: 16),
-
-          // みんなの平均
-          _buildGlobalStats(context, rankings),
-          const SizedBox(height: 32),
+          RhinoCharacter(
+            size: 72,
+            imagePath: RhinoAssets.fighter,
+          ),
         ],
       ),
     );
   }
 
-  // -------------------------------------------------------------------
-  // セグメントコントロール
-  // -------------------------------------------------------------------
-  Widget _buildSegmentControl(BuildContext context) {
+  Widget _buildTabBar(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(12),
+        color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
+        borderRadius: BorderRadius.circular(16),
       ),
       padding: const EdgeInsets.all(4),
       child: Row(
@@ -194,32 +251,41 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
 
           return Expanded(
             child: GestureDetector(
-              onTap: () => setState(() => _selectedIndex = i),
+              onTap: () => _switchTab(i),
               child: AnimatedContainer(
-                duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                duration: const Duration(milliseconds: 250),
+                curve: Curves.easeInOut,
+                padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
                 decoration: BoxDecoration(
                   color: isSelected ? primaryColor : Colors.transparent,
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(12),
                   boxShadow: isSelected
-                      ? [BoxShadow(color: primaryColor.withValues(alpha: 0.3), blurRadius: 4, offset: const Offset(0, 2))]
+                      ? [
+                          BoxShadow(
+                            color: primaryColor.withValues(alpha: 0.3),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          )
+                        ]
                       : null,
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(tab.icon, size: 16, color: isSelected ? Colors.white : stoneGray),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        tab.label,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                          color: isSelected ? Colors.white : stoneGray,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                    Icon(
+                      tab.icon,
+                      size: 20,
+                      color: isSelected ? accentColor : stoneGray,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      tab.label,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        color: isSelected ? Colors.white : stoneGray,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
@@ -231,117 +297,130 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     );
   }
 
-  // -------------------------------------------------------------------
-  // 表彰台（1〜3 位）
-  // -------------------------------------------------------------------
-  Widget _buildPodium(
-      BuildContext context, List<UserRankingData> sorted, _RankingTab tab) {
+  Widget _buildSubtitle(BuildContext context, _RankingTab tab) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Row(
+        children: [
+          Icon(Icons.info_outline_rounded, size: 14, color: Colors.grey.shade500),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              tab.subtitle,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPodium(BuildContext context, List<UserRankingData> sorted, _RankingTab tab) {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+      padding: const EdgeInsets.fromLTRB(8, 24, 8, 16),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            primaryColor.withValues(alpha: 0.08),
+            accentColor.withValues(alpha: 0.06),
             Colors.transparent,
           ],
         ),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Expanded(child: _podiumCard(context, sorted[1], 2, tab)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(child: _podiumCard(context, sorted[0], 1, tab)),
-          const SizedBox(width: 6),
+          const SizedBox(width: 8),
           Expanded(child: _podiumCard(context, sorted[2], 3, tab)),
         ],
       ),
     );
   }
 
-  Widget _podiumCard(
-      BuildContext context, UserRankingData user, int rank, _RankingTab tab) {
+  Widget _podiumCard(BuildContext context, UserRankingData user, int rank, _RankingTab tab) {
     final isYou = user.userId == 'user_you';
+    final double avatarRadius = rank == 1 ? 32 : 24;
+    final double valueFontSize = rank == 1 ? 18 : 14;
+    final double barHeight = rank == 1 ? 64 : (rank == 2 ? 48 : 32);
 
-    // 1 位を大きく・派手に、2/3 位を一段下げる
-    final double avatarRadius = rank == 1 ? 30 : 22;
-    final double nameFontSize = rank == 1 ? 14 : 12;
-    final double valueFontSize = rank == 1 ? 16 : 13;
-    final double barHeight = rank == 1 ? 56 : (rank == 2 ? 40 : 28);
     final Color barColor = rank == 1
-        ? const Color(0xFFFFD700) // gold
+        ? const Color(0xFFFFD700)
         : rank == 2
-            ? const Color(0xFFC0C0C0) // silver
-            : const Color(0xFFCD7F32); // bronze
+            ? const Color(0xFFC0C0C0)
+            : const Color(0xFFCD7F32);
+
     final medals = ['', '🥇', '🥈', '🥉'];
+    final crownSize = rank == 1 ? 28.0 : 20.0;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // メダル
-        Text(medals[rank], style: TextStyle(fontSize: rank == 1 ? 32 : 24)),
-        const SizedBox(height: 4),
-
-        // アバター（1 位は王冠付き）
+        Text(medals[rank], style: TextStyle(fontSize: rank == 1 ? 36 : 26)),
+        const SizedBox(height: 6),
         Stack(
           clipBehavior: Clip.none,
           children: [
             Container(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                border: Border.all(color: barColor, width: rank == 1 ? 3 : 2),
-                boxShadow: rank == 1
-                    ? [BoxShadow(color: barColor.withValues(alpha: 0.4), blurRadius: 10, spreadRadius: 2)]
-                    : null,
+                border: Border.all(color: barColor, width: rank == 1 ? 3.5 : 2.5),
+                boxShadow: [
+                  BoxShadow(
+                    color: barColor.withValues(alpha: rank == 1 ? 0.5 : 0.2),
+                    blurRadius: rank == 1 ? 16 : 8,
+                    spreadRadius: rank == 1 ? 3 : 1,
+                  ),
+                ],
               ),
               child: CircleAvatar(
                 radius: avatarRadius,
                 backgroundColor: isYou
                     ? questColor.withValues(alpha: 0.2)
-                    : secondaryColor.withValues(alpha: 0.15),
+                    : secondaryColor.withValues(alpha: 0.12),
                 child: Text(
                   isYou ? '🦏' : user.displayName[0],
-                  style: TextStyle(fontSize: avatarRadius * 0.8),
+                  style: TextStyle(fontSize: avatarRadius * 0.75),
                 ),
               ),
             ),
             if (rank == 1)
               Positioned(
-                top: -12,
+                top: -14,
                 left: 0,
                 right: 0,
-                child: Center(child: Text('👑', style: TextStyle(fontSize: avatarRadius * 0.7))),
+                child: Center(
+                  child: Text('👑', style: TextStyle(fontSize: crownSize)),
+                ),
               ),
           ],
         ),
-        const SizedBox(height: 6),
-
-        // 名前
+        const SizedBox(height: 8),
         Text(
           user.displayName,
           style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: nameFontSize,
+            fontWeight: FontWeight.w700,
+            fontSize: rank == 1 ? 14 : 12,
             color: isYou ? questColor : null,
           ),
           overflow: TextOverflow.ellipsis,
+          maxLines: 1,
         ),
-        // スコア値
+        const SizedBox(height: 2),
         Text(
-          tab.valueBuilder(user),
+          '${tab.valueBuilder(user)}${tab.unit}',
           style: TextStyle(
             fontSize: valueFontSize,
-            fontWeight: FontWeight.bold,
+            fontWeight: FontWeight.w800,
             color: tab.colorBuilder(user),
           ),
         ),
-        const SizedBox(height: 6),
-
-        // 台座バー
+        const SizedBox(height: 8),
         Container(
           width: double.infinity,
           height: barHeight,
@@ -349,16 +428,23 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [barColor, barColor.withValues(alpha: 0.5)],
+              colors: [barColor, barColor.withValues(alpha: 0.4)],
             ),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(10)),
+            boxShadow: [
+              BoxShadow(
+                color: barColor.withValues(alpha: 0.2),
+                blurRadius: 4,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Center(
             child: Text(
               '$rank',
               style: TextStyle(
-                fontSize: rank == 1 ? 22 : 18,
-                fontWeight: FontWeight.bold,
+                fontSize: rank == 1 ? 24 : 18,
+                fontWeight: FontWeight.w900,
                 color: Colors.white,
               ),
             ),
@@ -368,50 +454,77 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
     );
   }
 
-  // -------------------------------------------------------------------
-  // 4 位以降のリスト（上位 N 名 + 自分の順位を保証）
-  // -------------------------------------------------------------------
-  Widget _buildRankingList(
-      BuildContext context, List<UserRankingData> sorted, _RankingTab tab) {
-    // 4 位以降（表彰台の 3 名を除く）
+  Widget _buildRankingList(BuildContext context, List<UserRankingData> sorted, _RankingTab tab) {
     final remaining = sorted.sublist(3);
     final youIndex = remaining.indexWhere((u) => u.userId == 'user_you');
-    // 表示上限（表彰台を除いた枠数）
     final showCount = _maxVisibleRows - 3;
 
-    // 表示行を決定
     final List<_RankRow> rows = [];
 
     if (remaining.length <= showCount) {
-      // 全員表示可能
       for (var i = 0; i < remaining.length; i++) {
         rows.add(_RankRow(rank: i + 4, user: remaining[i]));
       }
     } else {
-      // 上位 showCount 名
       for (var i = 0; i < showCount; i++) {
         rows.add(_RankRow(rank: i + 4, user: remaining[i]));
       }
-      // 「あなた」が表示範囲外なら省略行＋自分を追加
       if (youIndex >= showCount) {
-        rows.add(const _RankRow(rank: -1, user: null)); // 省略
+        rows.add(const _RankRow(rank: -1, user: null));
         rows.add(_RankRow(rank: youIndex + 4, user: remaining[youIndex]));
       }
     }
 
-    return Card(
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Padding(
-              padding: const EdgeInsets.only(left: 4, bottom: 10),
-              child: Text(tab.subtitle, style: Theme.of(context).textTheme.bodySmall),
+              padding: const EdgeInsets.only(left: 8, bottom: 12),
+              child: Row(
+                children: [
+                  Icon(Icons.format_list_numbered_rounded, size: 18, color: stoneGray),
+                  const SizedBox(width: 8),
+                  Text(
+                    '4位以降',
+                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                  ),
+                ],
+              ),
             ),
-            ...rows.map((row) {
+            ...rows.asMap().entries.map((entry) {
+              final row = entry.value;
               if (row.user == null) return _buildEllipsisRow();
-              return _buildUserRow(context, row.rank, row.user!, tab);
+              return TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.0, end: 1.0),
+                duration: Duration(milliseconds: 200 + entry.key * 60),
+                curve: Curves.easeOut,
+                builder: (context, value, child) {
+                  return Opacity(
+                    opacity: value,
+                    child: Transform.translate(
+                      offset: Offset(0, 10 * (1 - value)),
+                      child: child,
+                    ),
+                  );
+                },
+                child: _buildUserRow(context, row.rank, row.user!, tab),
+              );
             }),
           ],
         ),
@@ -421,131 +534,373 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
 
   Widget _buildEllipsisRow() {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 10),
       child: Center(
-        child: Text('・・・', style: TextStyle(color: stoneGray, fontSize: 16, letterSpacing: 4)),
-      ),
-    );
-  }
-
-  Widget _buildUserRow(
-      BuildContext context, int rank, UserRankingData user, _RankingTab tab) {
-    final isYou = user.userId == 'user_you';
-    final color = tab.colorBuilder(user);
-
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: isYou ? questColor.withValues(alpha: 0.12) : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        border: isYou ? Border.all(color: questColor.withValues(alpha: 0.5), width: 1.5) : null,
-      ),
-      child: Row(
-        children: [
-          // 順位
-          SizedBox(
-            width: 32,
-            child: Text(
-              '$rank',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 15,
-                color: rank <= 3 ? accentColor : stoneGray,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          // アバター
-          CircleAvatar(
-            radius: 16,
-            backgroundColor: isYou
-                ? questColor.withValues(alpha: 0.2)
-                : secondaryColor.withValues(alpha: 0.15),
-            child: Text(
-              isYou ? '🦏' : user.displayName[0],
-              style: const TextStyle(fontSize: 14),
-            ),
-          ),
-          const SizedBox(width: 10),
-          // 名前
-          Expanded(
-            child: Text(
-              isYou ? '${user.displayName}（あなた）' : user.displayName,
-              style: TextStyle(
-                fontWeight: isYou ? FontWeight.bold : FontWeight.normal,
-                color: isYou ? questColor : null,
-                fontSize: 14,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          // 値
-          Text(
-            tab.valueBuilder(user),
-            style: TextStyle(fontWeight: FontWeight.bold, color: color, fontSize: 15),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // -------------------------------------------------------------------
-  // みんなの平均
-  // -------------------------------------------------------------------
-  Widget _buildGlobalStats(BuildContext context, List<UserRankingData> rankings) {
-    final avgScore = rankings.isEmpty
-        ? 0.0
-        : rankings.map((r) => r.efficiencyScore).reduce((a, b) => a + b) / rankings.length;
-    final avgMinutes = rankings.isEmpty
-        ? 0
-        : (rankings.map((r) => r.weeklyTotalMinutes).reduce((a, b) => a + b) / rankings.length).round();
-    final avgStreak = rankings.isEmpty
-        ? 0.0
-        : rankings.map((r) => r.streakDays).reduce((a, b) => a + b) / rankings.length;
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                const Icon(Icons.people, color: magicBlue),
-                const SizedBox(width: 8),
-                Text(
-                  'みんなの平均',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: StatCard(title: 'スコア', value: '${avgScore.toStringAsFixed(1)}点', icon: Icons.star, color: accentColor),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: StatCard(title: '週の使用時間', value: _formatMinutes(avgMinutes), icon: Icons.access_time, color: magicBlue),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: StatCard(title: '連続達成', value: '${avgStreak.toStringAsFixed(1)}日', icon: Icons.local_fire_department, color: Colors.orange),
-                ),
-              ],
-            ),
+            Container(width: 4, height: 4, decoration: BoxDecoration(color: stoneGray.withValues(alpha: 0.4), shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Container(width: 4, height: 4, decoration: BoxDecoration(color: stoneGray.withValues(alpha: 0.4), shape: BoxShape.circle)),
+            const SizedBox(width: 6),
+            Container(width: 4, height: 4, decoration: BoxDecoration(color: stoneGray.withValues(alpha: 0.4), shape: BoxShape.circle)),
           ],
         ),
       ),
     );
   }
 
-  // -------------------------------------------------------------------
-  // ユーティリティ
-  // -------------------------------------------------------------------
+  Widget _buildUserRow(BuildContext context, int rank, UserRankingData user, _RankingTab tab) {
+    final isYou = user.userId == 'user_you';
+    final color = tab.colorBuilder(user);
+
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: isYou
+            ? questColor.withValues(alpha: 0.08)
+            : Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        border: isYou
+            ? Border.all(color: questColor.withValues(alpha: 0.3), width: 1.5)
+            : null,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 36,
+            child: Text(
+              '$rank',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 16,
+                color: rank <= 5 ? accentColor : stoneGray,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isYou ? questColor.withValues(alpha: 0.5) : Colors.grey.withValues(alpha: 0.2),
+                width: 2,
+              ),
+            ),
+            child: CircleAvatar(
+              radius: 18,
+              backgroundColor: isYou
+                  ? questColor.withValues(alpha: 0.15)
+                  : secondaryColor.withValues(alpha: 0.1),
+              child: Text(
+                isYou ? '🦏' : user.displayName[0],
+                style: const TextStyle(fontSize: 15),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isYou ? '${user.displayName}（あなた）' : user.displayName,
+                  style: TextStyle(
+                    fontWeight: isYou ? FontWeight.w700 : FontWeight.w500,
+                    color: isYou ? questColor : null,
+                    fontSize: 14,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (isYou)
+                  Text(
+                    'がんばってるサイ！',
+                    style: TextStyle(fontSize: 11, color: questColor.withValues(alpha: 0.7)),
+                  ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(
+              '${tab.valueBuilder(user)}${tab.unit}',
+              style: TextStyle(fontWeight: FontWeight.w700, color: color, fontSize: 14),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildGlobalStats(BuildContext context, List<UserRankingData> rankings) {
+    if (rankings.isEmpty) return const SizedBox.shrink();
+
+    final avgScore = rankings.map((r) => r.efficiencyScore).reduce((a, b) => a + b) / rankings.length;
+    final avgMinutes = (rankings.map((r) => r.weeklyTotalMinutes).reduce((a, b) => a + b) / rankings.length).round();
+    final avgStreak = rankings.map((r) => r.streakDays).reduce((a, b) => a + b) / rankings.length;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: magicBlue.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Icon(Icons.people_rounded, color: magicBlue, size: 20),
+              ),
+              const SizedBox(width: 10),
+              Text(
+                'みんなの平均',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+              ),
+              const Spacer(),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: secondaryColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '${rankings.length}人参加',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: secondaryColor),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _miniStatCard(context, 'スコア', avgScore.toStringAsFixed(1), Icons.star_rounded, accentColor)),
+              const SizedBox(width: 10),
+              Expanded(child: _miniStatCard(context, '週の使用', _formatMinutes(avgMinutes), Icons.timer_rounded, magicBlue)),
+              const SizedBox(width: 10),
+              Expanded(child: _miniStatCard(context, '連続達成', '${avgStreak.toStringAsFixed(1)}日', Icons.local_fire_department_rounded, Colors.deepOrange)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _miniStatCard(BuildContext context, String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.12)),
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            title,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade500),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMyRankCard(BuildContext context, List<UserRankingData> sorted) {
+    final myIndex = sorted.indexWhere((u) => u.userId == 'user_you');
+    if (myIndex < 0) return const SizedBox.shrink();
+
+    final me = sorted[myIndex];
+    final rank = myIndex + 1;
+    final total = sorted.length;
+    final percentile = ((total - rank) / total * 100).round();
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            questColor.withValues(alpha: 0.08),
+            questColor.withValues(alpha: 0.02),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: questColor.withValues(alpha: 0.2), width: 1.5),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: questColor.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text('🦏', style: TextStyle(fontSize: 24)),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'あなたの順位',
+                      style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
+                    ),
+                    const SizedBox(height: 2),
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(
+                          '$rank',
+                          style: TextStyle(
+                            fontSize: 36,
+                            fontWeight: FontWeight.w900,
+                            color: questColor,
+                            height: 1.0,
+                          ),
+                        ),
+                        Text(
+                          '位',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: questColor,
+                          ),
+                        ),
+                        Text(
+                          ' / $total人中',
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey.shade500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: _percentileColor(percentile).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    Text(
+                      '上位',
+                      style: TextStyle(fontSize: 10, color: Colors.grey.shade500),
+                    ),
+                    Text(
+                      '${100 - percentile}%',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: _percentileColor(percentile),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: percentile / 100,
+              backgroundColor: questColor.withValues(alpha: 0.1),
+              valueColor: AlwaysStoppedAnimation(questColor.withValues(alpha: 0.6)),
+              minHeight: 8,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _myStatChip('スコア', '${me.efficiencyScore.toStringAsFixed(1)}点', accentColor),
+              _myStatChip('使用時間', _formatMinutes(me.weeklyTotalMinutes), magicBlue),
+              _myStatChip('連続', '${me.streakDays}日', Colors.deepOrange),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _myStatChip(String label, String value, Color color) {
+    return Column(
+      children: [
+        Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: color)),
+        Text(label, style: TextStyle(fontSize: 11, color: Colors.grey.shade500)),
+      ],
+    );
+  }
+
+  Color _percentileColor(int percentile) {
+    if (percentile >= 80) return const Color(0xFF2E7D32);
+    if (percentile >= 50) return const Color(0xFFE65100);
+    return const Color(0xFFC62828);
+  }
+
+  Widget _buildErrorState(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(40),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off_rounded, size: 48, color: Colors.grey.shade400),
+          const SizedBox(height: 12),
+          Text(
+            'データを取得できませんでした',
+            style: TextStyle(color: Colors.grey.shade500),
+          ),
+          const SizedBox(height: 12),
+          TextButton.icon(
+            onPressed: _onRefresh,
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('再読み込み'),
+          ),
+        ],
+      ),
+    );
+  }
+
   static String _formatMinutes(int minutes) {
     if (minutes >= 60) {
       final h = minutes ~/ 60;
@@ -556,7 +911,6 @@ class _RankingScreenState extends ConsumerState<RankingScreen> {
   }
 }
 
-/// リスト行データ（user == null は省略行）
 class _RankRow {
   final int rank;
   final UserRankingData? user;
