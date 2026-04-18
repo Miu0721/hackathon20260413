@@ -1,4 +1,5 @@
 import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 /// サイの鳴き声効果音サービス
 class SoundService {
@@ -6,6 +7,9 @@ class SoundService {
 
   /// サイの鳴き声を再生
   static Future<void> playRhinoSound() async {
+    // Web環境では音声再生をスキップ
+    if (kIsWeb) return;
+
     try {
       await _player.play(AssetSource('sounds/rhino_sound.mp3'));
     } catch (e) {

@@ -10,11 +10,11 @@ class RhinoAssets {
   static const String normal = '$_base/rhino_normal.png';
   static const String bad = '$_base/rhino_bad.png';
 
-  // ===== 分析画面: 博士風 =====
-  static const String doctor = '$_base/rhino_doctor.png';
+  // ===== 分析画面: 博士風（normalで代用） =====
+  static const String doctor = '$_base/rhino_normal.png';
 
-  // ===== ランキング画面: 闘争心 =====
-  static const String fighter = '$_base/rhino_fighter.png';
+  // ===== ランキング画面: 闘争心（goodで代用） =====
+  static const String fighter = '$_base/rhino_good.png';
 
   /// ステータスに応じた画像パスを返す
   static String fromStatus(RhinoStatus status) {
