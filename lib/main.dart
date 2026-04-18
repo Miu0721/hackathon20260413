@@ -64,134 +64,217 @@ class SaboriApp extends ConsumerWidget {
   }
 
   ThemeData _buildLightTheme() {
+    const headingColor = Color(0xFF061B31);
+    const bodyColor = Color(0xFF64748D);
+    const borderColor = Color(0xFFE5EDF5);
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         brightness: Brightness.light,
         primary: primaryColor,
-        secondary: accentColor,
-        tertiary: secondaryColor,
+        secondary: const Color(0xFF4434D4),
+        tertiary: const Color(0xFFEA2261),
+        surface: Colors.white,
       ),
-      scaffoldBackgroundColor: lightBg,
-      appBarTheme: AppBarTheme(
+      scaffoldBackgroundColor: Colors.white,
+      appBarTheme: const AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        backgroundColor: primaryColor,
-        foregroundColor: Colors.white,
-        titleTextStyle: const TextStyle(
-          fontWeight: FontWeight.bold,
+        backgroundColor: Colors.white,
+        foregroundColor: headingColor,
+        titleTextStyle: TextStyle(
+          fontWeight: FontWeight.w300,
           fontSize: 20,
-          letterSpacing: 1.2,
+          letterSpacing: -0.4,
+          color: headingColor,
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 4,
-        shadowColor: primaryColor.withAlpha(80),
+        elevation: 0,
+        color: Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: accentColor.withAlpha(100), width: 1.5),
+          borderRadius: BorderRadius.circular(6),
+          side: const BorderSide(color: borderColor, width: 1),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: accentColor,
-          foregroundColor: Colors.black87,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: woodBrown, width: 2),
+            borderRadius: BorderRadius.circular(4),
           ),
-          elevation: 4,
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w400,
+            fontSize: 16,
+          ),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: primaryColor,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+          ),
+          side: const BorderSide(color: Color(0xFFB9B9F9), width: 1),
+        ),
+      ),
+      textTheme: const TextTheme(
+        headlineLarge: TextStyle(fontSize: 32, fontWeight: FontWeight.w300, color: headingColor, letterSpacing: -0.64),
+        headlineMedium: TextStyle(fontSize: 26, fontWeight: FontWeight.w300, color: headingColor, letterSpacing: -0.26),
+        headlineSmall: TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: headingColor, letterSpacing: -0.22),
+        titleLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w300, color: headingColor),
+        titleMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: headingColor),
+        bodyLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w300, color: bodyColor),
+        bodyMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w300, color: bodyColor),
+        bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: bodyColor),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: Color(0xFF273951)),
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: primaryColor,
-        indicatorColor: accentColor,
+        backgroundColor: Colors.white,
+        elevation: 0,
+        indicatorColor: primaryColor.withAlpha(25),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: Colors.black87, size: 28);
+            return const IconThemeData(color: primaryColor, size: 26);
           }
-          return IconThemeData(color: Colors.white.withAlpha(200), size: 24);
+          return const IconThemeData(color: bodyColor, size: 24);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
             return const TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.bold,
+              color: primaryColor,
+              fontWeight: FontWeight.w400,
               fontSize: 12,
             );
           }
-          return TextStyle(color: Colors.white.withAlpha(180), fontSize: 11);
+          return const TextStyle(color: bodyColor, fontSize: 11);
         }),
+      ),
+      dividerColor: borderColor,
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: borderColor),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: primaryColor),
+        ),
+        labelStyle: const TextStyle(color: Color(0xFF273951), fontSize: 14),
       ),
     );
   }
 
   ThemeData _buildDarkTheme() {
+    const darkSurface = Color(0xFF0D253D);
+    const darkCardColor = Color(0xFF1C1E54);
+    const purpleLight = Color(0xFFB9B9F9);
+
     return ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(
         seedColor: primaryColor,
         brightness: Brightness.dark,
-        surface: darkBg,
-        primary: secondaryColor,
-        secondary: accentColor,
-        tertiary: magicBlue,
+        surface: darkSurface,
+        primary: primaryColor,
+        secondary: const Color(0xFF665EFD),
+        tertiary: const Color(0xFFEA2261),
       ),
-      scaffoldBackgroundColor: darkBg,
+      scaffoldBackgroundColor: darkSurface,
       appBarTheme: AppBarTheme(
         centerTitle: true,
         elevation: 0,
-        backgroundColor: darkCard,
-        foregroundColor: accentColor,
-        titleTextStyle: TextStyle(
-          color: accentColor,
-          fontWeight: FontWeight.bold,
+        backgroundColor: darkCardColor,
+        foregroundColor: Colors.white,
+        titleTextStyle: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w300,
           fontSize: 20,
-          letterSpacing: 1.2,
+          letterSpacing: -0.4,
         ),
       ),
       cardTheme: CardThemeData(
-        elevation: 6,
-        color: darkCard,
-        shadowColor: Colors.black54,
+        elevation: 0,
+        color: darkCardColor,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: accentColor.withAlpha(120), width: 1.5),
+          borderRadius: BorderRadius.circular(6),
+          side: BorderSide(color: Colors.white.withAlpha(25), width: 1),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
-          backgroundColor: accentColor,
-          foregroundColor: Colors.black87,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          backgroundColor: primaryColor,
+          foregroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: BorderSide(color: woodBrown, width: 2),
+            borderRadius: BorderRadius.circular(4),
           ),
-          elevation: 6,
+          elevation: 0,
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w400,
+            fontSize: 16,
+          ),
         ),
       ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: purpleLight,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(4),
+          ),
+          side: BorderSide(color: purpleLight.withAlpha(100), width: 1),
+        ),
+      ),
+      textTheme: TextTheme(
+        headlineLarge: const TextStyle(fontSize: 32, fontWeight: FontWeight.w300, color: Colors.white, letterSpacing: -0.64),
+        headlineMedium: const TextStyle(fontSize: 26, fontWeight: FontWeight.w300, color: Colors.white, letterSpacing: -0.26),
+        headlineSmall: const TextStyle(fontSize: 22, fontWeight: FontWeight.w300, color: Colors.white, letterSpacing: -0.22),
+        titleLarge: const TextStyle(fontSize: 18, fontWeight: FontWeight.w300, color: Colors.white),
+        titleMedium: const TextStyle(fontSize: 16, fontWeight: FontWeight.w400, color: Colors.white),
+        bodyLarge: TextStyle(fontSize: 18, fontWeight: FontWeight.w300, color: Colors.white.withAlpha(180)),
+        bodyMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w300, color: Colors.white.withAlpha(180)),
+        bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w400, color: Colors.white.withAlpha(150)),
+        labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w400, color: Colors.white.withAlpha(200)),
+      ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: darkCard,
-        indicatorColor: accentColor,
+        backgroundColor: darkCardColor,
+        elevation: 0,
+        indicatorColor: primaryColor.withAlpha(50),
         iconTheme: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return const IconThemeData(color: Colors.black87, size: 28);
+            return const IconThemeData(color: purpleLight, size: 26);
           }
-          return IconThemeData(color: Colors.white.withAlpha(180), size: 24);
+          return IconThemeData(color: Colors.white.withAlpha(150), size: 24);
         }),
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return TextStyle(
-              color: accentColor,
-              fontWeight: FontWeight.bold,
+            return const TextStyle(
+              color: purpleLight,
+              fontWeight: FontWeight.w400,
               fontSize: 12,
             );
           }
-          return TextStyle(color: Colors.white.withAlpha(150), fontSize: 11);
+          return TextStyle(color: Colors.white.withAlpha(130), fontSize: 11);
         }),
+      ),
+      dividerColor: Colors.white.withAlpha(25),
+      inputDecorationTheme: InputDecorationTheme(
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: BorderSide(color: Colors.white.withAlpha(25)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(4),
+          borderSide: const BorderSide(color: primaryColor),
+        ),
+        labelStyle: TextStyle(color: Colors.white.withAlpha(200), fontSize: 14),
       ),
     );
   }

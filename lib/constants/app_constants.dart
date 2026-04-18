@@ -109,16 +109,16 @@ const int defaultTimeLimitMinutes = 30;
 /// デフォルト通知間隔（分）
 const int defaultNotificationIntervalMinutes = 5;
 
-/// アプリテーマカラー - RPG・自然テーマ
-const Color primaryColor = Color(0xFF1B4332); // ディープフォレスト
-const Color accentColor = Color(0xFFD4AF37); // アンティークゴールド（宝物）
-const Color secondaryColor = Color(0xFF40916C); // エルフグリーン
-const Color questColor = Color(0xFFB5179E); // マジックパープル（クエスト）
-const Color expBarColor = Color(0xFFFFD700); // ゴールド経験値バー
-const Color darkBg = Color(0xFF0D1B0F); // ダンジョンダーク
-const Color darkCard = Color(0xFF1A3A1A); // シャドウフォレスト
-const Color lightBg = Color(0xFFC5E1A5); // モスグリーン背景
-const Color woodBrown = Color(0xFF6B4423); // オークウッド
-const Color stoneGray = Color(0xFF4A5568); // ストーングレー（UI装飾用）
-const Color magicBlue = Color(0xFF4299E1); // マジックブルー（スキル・特殊効果）
-const Color rarityGold = Color(0xFFFFE066); // レアリティゴールド
+/// アプリテーマカラー - Stripe風デザイン
+const Color primaryColor = Color(0xFF533AFD); // Stripe Purple
+const Color accentColor = Color(0xFF533AFD); // Stripe Purple (CTA)
+const Color secondaryColor = Color(0xFF4434D4); // Purple Hover
+const Color questColor = Color(0xFFEA2261); // Ruby (decorative accent)
+const Color expBarColor = Color(0xFF15BE53); // Success Green
+const Color darkBg = Color(0xFF0D253D); // Dark Navy
+const Color darkCard = Color(0xFF1C1E54); // Brand Dark
+const Color lightBg = Color(0xFFFFFFFF); // Pure White
+const Color woodBrown = Color(0xFF273951); // Label color
+const Color stoneGray = Color(0xFF64748D); // Body text (slate)
+const Color magicBlue = Color(0xFF2874AD); // Info blue
+const Color rarityGold = Color(0xFFF96BEE); // Magenta accent
