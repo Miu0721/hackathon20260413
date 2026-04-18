@@ -1,27 +1,57 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import 'package:amplify_auth_cognito/amplify_auth_cognito.dart';
 import 'amplifyconfiguration.dart';
+import 'firebase_options.dart';
 import 'constants/app_constants.dart';
 import 'providers/app_providers.dart';
 import 'services/notification_service.dart';
+import 'services/firebase_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/analysis_screen.dart';
 import 'screens/ranking_screen.dart';
 import 'screens/login_screen.dart';
 
+Future<void> _configureAmplify() async {
+  if (Amplify.isConfigured) return;
+  try {
+    final authPlugin = AmplifyAuthCognito();
+    await Amplify.addPlugin(authPlugin);
+    await Amplify.configure(amplifyconfig);
+    print('Amplify configured successfully');
+  } catch (e) {
+    print('Amplify configuration error: $e');
+  }
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Amplify初期化（認証 + プッシュ通知）
-  await _configureAmplify();
+  // Firebase初期化（必須・同期）
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    if (!e.toString().contains('duplicate-app')) {
+      print('Firebase initialization error: $e');
+    }
+  }
 
-  // 通知サービス初期化
-  await NotificationService.initialize();
-  await NotificationService.requestPermission();
+  // Firebase匿名ログイン（ランキング機能で必要）
+  try {
+    await FirebaseService.signInAnonymously();
+    print('Firebase user signed in: ${FirebaseService.currentUserId}');
+  } catch (e) {
+    print('Firebase sign-in error: $e');
+  }
+
+  // Amplify初期化も同期的に行う（認証チェックで必要なため）
+  await _configureAmplify();
 
   final prefs = await SharedPreferences.getInstance();
 
@@ -33,16 +63,17 @@ void main() async {
       child: const SaboriApp(),
     ),
   );
+
+  // バックグラウンドで初期化（アプリ起動をブロックしない）
+  _initializeServicesInBackground();
 }
 
-Future<void> _configureAmplify() async {
+Future<void> _initializeServicesInBackground() async {
   try {
-    final authPlugin = AmplifyAuthCognito();
-    await Amplify.addPlugin(authPlugin);
-    await Amplify.configure(amplifyconfig);
-    print('Amplify configured successfully');
+    await NotificationService.initialize();
+    await NotificationService.requestPermission();
   } catch (e) {
-    print('Amplify configuration error: $e');
+    print('Notification init error: $e');
   }
 }
 
@@ -299,6 +330,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   Future<void> _checkAuthStatus() async {
     try {
+      // Amplifyが設定されるまで待つ
+      if (!Amplify.isConfigured) {
+        await _configureAmplify();
+      }
       await Amplify.Auth.getCurrentUser();
       setState(() { _isSignedIn = true; _isLoading = false; });
     } catch (_) {

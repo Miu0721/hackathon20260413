@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:amplify_flutter/amplify_flutter.dart';
 import '../constants/app_constants.dart';
 import '../providers/app_providers.dart';
+import '../services/monitor_service.dart';
 import '../services/notification_service.dart';
 import '../services/usage_stats_service.dart';
+import '../services/ranking_sync_service.dart';
+import 'login_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -56,7 +59,11 @@ class SettingsScreen extends ConsumerWidget {
 
           // バックグラウンド監視
           _SectionTitle(title: '👁️ リアルタイム監視'),
-          _MonitoringCard(timeLimit: timeLimit),
+          _MonitoringCard(
+            timeLimit: timeLimit,
+            rhinoMode: rhinoMode,
+            notifInterval: notifInterval,
+          ),
 
           const SizedBox(height: 24),
 
@@ -73,10 +80,10 @@ class SettingsScreen extends ConsumerWidget {
                     style: Theme.of(context).textTheme.titleSmall,
                   ),
                   Slider(
-                    value: timeLimit.toDouble(),
-                    min: 10,
-                    max: 180,
-                    divisions: 17,
+                    value: timeLimit.toDouble().clamp(kTimeLimitMin, kTimeLimitMax),
+                    min: kTimeLimitMin,
+                    max: kTimeLimitMax,
+                    divisions: kTimeLimitDivisions,
                     label: '$timeLimit分',
                     activeColor: primaryColor,
                     onChanged: (v) {
@@ -88,8 +95,8 @@ class SettingsScreen extends ConsumerWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('10分', style: Theme.of(context).textTheme.bodySmall),
-                      Text('180分',
+                      Text(kTimeLimitMinLabel, style: Theme.of(context).textTheme.bodySmall),
+                      Text(kTimeLimitMaxLabel,
                           style: Theme.of(context).textTheme.bodySmall),
                     ],
                   ),
@@ -100,47 +107,69 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: 16),
 
-          // 通知間隔設定
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    '再通知間隔: $notifInterval分ごと',
-                    style: Theme.of(context).textTheme.titleSmall,
-                  ),
-                  Slider(
-                    value: notifInterval.toDouble(),
-                    min: 1,
-                    max: 30,
-                    divisions: 29,
-                    label: '$notifInterval分',
-                    activeColor: primaryColor,
-                    onChanged: (v) {
-                      ref
-                          .read(notificationIntervalProvider.notifier)
-                          .setInterval(v.round());
-                    },
-                  ),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('1分', style: Theme.of(context).textTheme.bodySmall),
-                      Text('30分',
-                          style: Theme.of(context).textTheme.bodySmall),
-                    ],
-                  ),
-                ],
+          // 通知間隔設定（普通モード時のみ表示）
+          if (rhinoMode == RhinoMode.normal)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '再通知間隔: $notifInterval分ごと',
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                    Slider(
+                      value: notifInterval.toDouble(),
+                      min: 1,
+                      max: 30,
+                      divisions: 29,
+                      label: '$notifInterval分',
+                      activeColor: primaryColor,
+                      onChanged: (v) {
+                        ref
+                            .read(notificationIntervalProvider.notifier)
+                            .setInterval(v.round());
+                      },
+                    ),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('1分', style: Theme.of(context).textTheme.bodySmall),
+                        Text('30分',
+                            style: Theme.of(context).textTheme.bodySmall),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          if (rhinoMode == RhinoMode.urusai)
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber, color: Colors.orange),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        'うるサイモード：制限超過後、約1秒ごとに連続通知します！',
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.orange,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
 
           const SizedBox(height: 24),
 
-          // サイの性格モード
-          _SectionTitle(title: '🦏 サイの性格モード'),
+          // サイの通知モード
+          _SectionTitle(title: '🦏 通知モード'),
           ...RhinoMode.values.map((mode) => Card(
                 margin: const EdgeInsets.only(bottom: 8),
                 child: RadioListTile<RhinoMode>(
@@ -162,13 +191,15 @@ class SettingsScreen extends ConsumerWidget {
           // テスト通知
           Center(
             child: OutlinedButton.icon(
-              onPressed: () {
-                NotificationService.showRhinoNotification(
-                  mode: rhinoMode,
-                );
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('テスト通知を送信しました🦏')),
-                );
+              onPressed: () async {
+                // Flutterローカル通知（確実に動作）とネイティブサービス通知の両方を発火
+                await NotificationService.showRhinoNotification(mode: rhinoMode);
+                await MonitorService.testNotify();
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('テスト通知を送信しました🦏')),
+                  );
+                }
               },
               icon: const Icon(Icons.notifications_active),
               label: const Text('テスト通知を送信'),
@@ -209,6 +240,22 @@ class SettingsScreen extends ConsumerWidget {
 
           const SizedBox(height: 32),
 
+          // ランキング同期
+          _SectionTitle(title: '🏆 ランキング'),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.cloud_upload, color: primaryColor),
+              title: const Text('ランキングデータを同期'),
+              subtitle: const Text('最新のスコアをFirebaseに送信します'),
+              trailing: ElevatedButton(
+                onPressed: () => _syncRanking(context, ref),
+                child: const Text('同期'),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 32),
+
           // ログアウト
           _SectionTitle(title: '🚪 アカウント'),
           SizedBox(
@@ -235,6 +282,23 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 40),
         ],
+      ),
+    );
+  }
+
+  Future<void> _syncRanking(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.showSnackBar(
+      const SnackBar(content: Text('同期中...')),
+    );
+
+    final success = await RankingSyncService.manualSync(ref);
+
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(success ? '✅ ランキングデータを同期しました' : '❌ 同期に失敗しました'),
+        backgroundColor: success ? Colors.green : Colors.red,
       ),
     );
   }
@@ -328,8 +392,14 @@ class _SectionTitle extends StatelessWidget {
 
 class _MonitoringCard extends StatefulWidget {
   final int timeLimit;
+  final RhinoMode rhinoMode;
+  final int notifInterval;
 
-  const _MonitoringCard({required this.timeLimit});
+  const _MonitoringCard({
+    required this.timeLimit,
+    required this.rhinoMode,
+    required this.notifInterval,
+  });
 
   @override
   State<_MonitoringCard> createState() => _MonitoringCardState();
@@ -343,6 +413,37 @@ class _MonitoringCardState extends State<_MonitoringCard> {
   void initState() {
     super.initState();
     _checkMonitoringStatus();
+  }
+
+  @override
+  void didUpdateWidget(_MonitoringCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_isMonitoring &&
+        (oldWidget.rhinoMode != widget.rhinoMode ||
+            oldWidget.timeLimit != widget.timeLimit ||
+            oldWidget.notifInterval != widget.notifInterval)) {
+      _restartMonitoring();
+    }
+  }
+
+  Future<void> _restartMonitoring() async {
+    await MonitorService.stopMonitoring();
+    await Future.delayed(const Duration(milliseconds: 300));
+    if (!mounted) return;
+    final hasPermission = await UsageStatsService.hasPermission();
+    if (!hasPermission || !mounted) return;
+    final success = await MonitorService.startMonitoring(
+      timeLimitMinutes: widget.timeLimit,
+      mode: widget.rhinoMode == RhinoMode.urusai ? 'urusai' : 'normal',
+      notificationIntervalMinutes: widget.notifInterval,
+    );
+    if (success && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('🦏 設定変更のため監視を再起動しました（${widget.rhinoMode.label}）'),
+        ),
+      );
+    }
   }
 
   Future<void> _checkMonitoringStatus() async {
@@ -375,6 +476,8 @@ class _MonitoringCardState extends State<_MonitoringCard> {
       }
       success = await MonitorService.startMonitoring(
         timeLimitMinutes: widget.timeLimit,
+        mode: widget.rhinoMode == RhinoMode.urusai ? 'urusai' : 'normal',
+        notificationIntervalMinutes: widget.notifInterval,
       );
     }
 

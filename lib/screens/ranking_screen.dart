@@ -5,6 +5,7 @@ import '../constants/rhino_assets.dart';
 import '../models/app_usage.dart';
 import '../providers/app_providers.dart';
 import '../widgets/common_widgets.dart';
+import '../services/firebase_service.dart';
 
 const _maxVisibleRows = 10;
 
@@ -344,7 +345,8 @@ class _RankingScreenState extends ConsumerState<RankingScreen>
   }
 
   Widget _podiumCard(BuildContext context, UserRankingData user, int rank, _RankingTab tab) {
-    final isYou = user.userId == 'user_you';
+    final currentUserId = FirebaseService.currentUserId;
+    final isYou = currentUserId != null && user.userId == currentUserId;
     final double avatarRadius = rank == 1 ? 32 : 24;
     final double valueFontSize = rank == 1 ? 18 : 14;
     final double barHeight = rank == 1 ? 64 : (rank == 2 ? 48 : 32);
@@ -456,7 +458,10 @@ class _RankingScreenState extends ConsumerState<RankingScreen>
 
   Widget _buildRankingList(BuildContext context, List<UserRankingData> sorted, _RankingTab tab) {
     final remaining = sorted.sublist(3);
-    final youIndex = remaining.indexWhere((u) => u.userId == 'user_you');
+    final currentUserId = FirebaseService.currentUserId;
+    final youIndex = currentUserId != null
+        ? remaining.indexWhere((u) => u.userId == currentUserId)
+        : -1;
     final showCount = _maxVisibleRows - 3;
 
     final List<_RankRow> rows = [];
@@ -551,7 +556,8 @@ class _RankingScreenState extends ConsumerState<RankingScreen>
   }
 
   Widget _buildUserRow(BuildContext context, int rank, UserRankingData user, _RankingTab tab) {
-    final isYou = user.userId == 'user_you';
+    final currentUserId = FirebaseService.currentUserId;
+    final isYou = currentUserId != null && user.userId == currentUserId;
     final color = tab.colorBuilder(user);
 
     return Container(
@@ -738,7 +744,10 @@ class _RankingScreenState extends ConsumerState<RankingScreen>
   }
 
   Widget _buildMyRankCard(BuildContext context, List<UserRankingData> sorted) {
-    final myIndex = sorted.indexWhere((u) => u.userId == 'user_you');
+    final currentUserId = FirebaseService.currentUserId;
+    final myIndex = currentUserId != null
+        ? sorted.indexWhere((u) => u.userId == currentUserId)
+        : -1;
     if (myIndex < 0) return const SizedBox.shrink();
 
     final me = sorted[myIndex];
