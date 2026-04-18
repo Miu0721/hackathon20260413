@@ -5,7 +5,6 @@ import '../constants/app_constants.dart';
 import '../providers/app_providers.dart';
 import '../services/notification_service.dart';
 import '../services/usage_stats_service.dart';
-import 'login_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -52,6 +51,12 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
+
+          const SizedBox(height: 24),
+
+          // バックグラウンド監視
+          _SectionTitle(title: '👁️ リアルタイム監視'),
+          _MonitoringCard(timeLimit: timeLimit),
 
           const SizedBox(height: 24),
 
@@ -316,6 +321,145 @@ class _SectionTitle extends StatelessWidget {
         style: Theme.of(context).textTheme.titleMedium?.copyWith(
               fontWeight: FontWeight.bold,
             ),
+      ),
+    );
+  }
+}
+
+class _MonitoringCard extends StatefulWidget {
+  final int timeLimit;
+
+  const _MonitoringCard({required this.timeLimit});
+
+  @override
+  State<_MonitoringCard> createState() => _MonitoringCardState();
+}
+
+class _MonitoringCardState extends State<_MonitoringCard> {
+  bool _isMonitoring = false;
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkMonitoringStatus();
+  }
+
+  Future<void> _checkMonitoringStatus() async {
+    final isMonitoring = await MonitorService.isMonitoring();
+    if (mounted) {
+      setState(() {
+        _isMonitoring = isMonitoring;
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _toggleMonitoring() async {
+    setState(() => _isLoading = true);
+
+    bool success;
+    if (_isMonitoring) {
+      success = await MonitorService.stopMonitoring();
+    } else {
+      // 権限チェック
+      final hasPermission = await UsageStatsService.hasPermission();
+      if (!hasPermission) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('⚠️ 使用統計アクセス権限が必要です')),
+          );
+        }
+        setState(() => _isLoading = false);
+        return;
+      }
+      success = await MonitorService.startMonitoring(
+        timeLimitMinutes: widget.timeLimit,
+      );
+    }
+
+    if (success && mounted) {
+      setState(() {
+        _isMonitoring = !_isMonitoring;
+        _isLoading = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_isMonitoring ? '🦏 監視を開始しました' : '監視を停止しました'),
+        ),
+      );
+    } else {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  _isMonitoring ? Icons.visibility : Icons.visibility_off,
+                  color: _isMonitoring ? Colors.green : Colors.grey,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'バックグラウンド監視',
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                      Text(
+                        _isMonitoring
+                            ? 'SNS使用中に制限超過で通知します'
+                            : 'アプリを閉じても監視を続けます',
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                _isLoading
+                    ? const SizedBox(
+                        width: 24,
+                        height: 24,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Switch(
+                        value: _isMonitoring,
+                        activeColor: primaryColor,
+                        onChanged: (_) => _toggleMonitoring(),
+                      ),
+              ],
+            ),
+            if (_isMonitoring) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.check_circle, color: Colors.green, size: 16),
+                    const SizedBox(width: 8),
+                    Text(
+                      '制限${widget.timeLimit}分で監視中',
+                      style: const TextStyle(color: Colors.green, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

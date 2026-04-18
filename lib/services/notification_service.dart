@@ -1,11 +1,10 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import '../constants/app_constants.dart';
 
-/// 通知サービス（サイの性格モード対応 + FCM）
+/// 通知サービス（Android専用 + FCM）
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
@@ -14,43 +13,30 @@ class NotificationService {
 
   /// 初期化
   static Future<void> initialize() async {
-    // ローカル通知の初期設定
     const androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
-    const iosSettings = DarwinInitializationSettings();
-    const initSettings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
-    );
+    const initSettings = InitializationSettings(android: androidSettings);
 
     await _plugin.initialize(
       initSettings,
       onDidReceiveNotificationResponse: (response) {
-        print('ローカル通知タップ: ${response.payload}');
+        print('通知タップ: ${response.payload}');
         _handleNotificationTap(response.payload);
       },
     );
   }
 
-  /// 通知権限リクエスト（FCM + ローカル通知）
+  /// 通知権限リクエスト
   static Future<bool> requestPermission() async {
-    // FCM権限リクエスト
+    // FCM権限
     final settings = await _messaging.requestPermission(
       alert: true,
       badge: true,
       sound: true,
-      provisional: false,
     );
 
     final granted =
-        settings.authorizationStatus == AuthorizationStatus.authorized ||
-            settings.authorizationStatus == AuthorizationStatus.provisional;
-
-    if (granted) {
-      print('通知が許可されました');
-    } else {
-      print('通知が拒否されました');
-    }
+        settings.authorizationStatus == AuthorizationStatus.authorized;
 
     // Android ローカル通知権限
     final android = _plugin.resolvePlatformSpecificImplementation<
@@ -62,7 +48,7 @@ class NotificationService {
     return granted;
   }
 
-  /// FCMトークンを取得してサーバーに送信
+  /// FCMトークンを取得
   static Future<String?> registerToken() async {
     try {
       // 初回起動直後は FIS/FCM 側が一時的に unavailable を返すことがある。
@@ -85,104 +71,72 @@ class NotificationService {
     return null;
   }
 
-  /// サーバーにトークンを送信
+  /// サーバーにトークンを送信（TODO: 実装）
   static Future<void> _sendTokenToServer(String token) async {
-    // TODO: 実際のサーバーエンドポイントに送信
-    // final uri = Uri.parse('https://api.example.com/device-tokens');
-    // final response = await http.post(
-    //   uri,
-    //   headers: {'Content-Type': 'application/json'},
-    //   body: jsonEncode({
-    //     'user_id': currentUserId,
-    //     'token': token,
-    //     'platform': Platform.isAndroid ? 'android' : 'ios',
-    //   }),
-    // );
-    print('トークンをサーバーに送信（未実装）: $token');
+    // TODO: APIエンドポイントに送信
+    print('トークン送信（未実装）: $token');
   }
 
   /// FCM通知リスナーを設定
   static Future<void> setupFCMListeners() async {
-    // 1. フォアグラウンド受信
+    // フォアグラウンド受信
     FirebaseMessaging.onMessage.listen((message) {
-      print('フォアグラウンドで受信: ${message.notification?.title}');
-      _showLocalNotificationFromRemote(message);
+      print('フォアグラウンド受信: ${message.notification?.title}');
+      _showNotificationFromRemote(message);
     });
 
-    // 2. バックグラウンド → タップで復帰
+    // バックグラウンド → タップで復帰
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
       print('通知タップで復帰: ${message.data}');
       _handleRemoteNotificationTap(message);
     });
 
-    // 3. 終了状態 → タップで起動
+    // 終了状態 → タップで起動
     final initialMessage = await _messaging.getInitialMessage();
     if (initialMessage != null) {
       _handleRemoteNotificationTap(initialMessage);
     }
   }
 
-  /// フォアグラウンドでFCM通知をローカル通知として表示
-  static void _showLocalNotificationFromRemote(RemoteMessage message) {
+  /// FCM通知をローカル通知として表示
+  static void _showNotificationFromRemote(RemoteMessage message) {
     final notification = message.notification;
     if (notification == null) return;
 
-    final title = notification.title ?? 'お知らせ';
-    final body = notification.body ?? '';
-
-    if (kIsWeb) {
-      // Web: ブラウザのNotification APIを使用
-      _showWebNotification(title, body);
-    } else {
-      // Android/iOS: flutter_local_notificationsを使用
-      const androidDetails = AndroidNotificationDetails(
-        'fcm_channel',
-        'プッシュ通知',
-        channelDescription: 'サーバーからのプッシュ通知',
-        importance: Importance.high,
-        priority: Priority.high,
-        icon: '@mipmap/ic_launcher',
-      );
-      const details = NotificationDetails(
-        android: androidDetails,
-        iOS: DarwinNotificationDetails(),
-      );
-
-      _plugin.show(
-        notification.hashCode,
-        title,
-        body,
-        details,
-        payload: jsonEncode(message.data),
-      );
-    }
-  }
+    const androidDetails = AndroidNotificationDetails(
+      'fcm_channel',
+      'プッシュ通知',
+      channelDescription: 'サーバーからのプッシュ通知',
+      importance: Importance.high,
+      priority: Priority.high,
+      icon: '@mipmap/ic_launcher',
+    );
 
   /// Web用の通知表示（スタブ - Androidでは未使用）
   static void _showWebNotification(String title, String body) {
     print('Web通知はこのプラットフォームではサポートされていません: $title');
   }
 
-  /// FCM通知タップ時の処理
+  /// FCM通知タップ処理
   static void _handleRemoteNotificationTap(RemoteMessage message) {
     final type = message.data['type'];
     print('通知タイプ: $type');
-    // TODO: 画面遷移などの処理
+    // TODO: 画面遷移
   }
 
-  /// ローカル通知タップ時の処理
+  /// ローカル通知タップ処理
   static void _handleNotificationTap(String? payload) {
     if (payload == null) return;
     try {
       final data = jsonDecode(payload) as Map<String, dynamic>;
       print('通知データ: $data');
-      // TODO: 画面遷移などの処理
+      // TODO: 画面遷移
     } catch (e) {
-      print('ペイロード解析エラー: $e');
+      print('エラー: $e');
     }
   }
 
-  /// サイの性格モードに応じた通知を送信
+  /// サイの警告通知
   static Future<void> showRhinoNotification({
     required RhinoMode mode,
     String? appName,
@@ -198,16 +152,13 @@ class NotificationService {
       priority: Priority.high,
       playSound: true,
       enableVibration: true,
-      styleInformation: BigTextStyleInformation(''),
     );
-
-    const details = NotificationDetails(android: androidDetails);
 
     await _plugin.show(
       _random.nextInt(10000),
       title,
       message,
-      details,
+      const NotificationDetails(android: androidDetails),
     );
   }
 
@@ -227,17 +178,15 @@ class NotificationService {
       priority: Priority.defaultPriority,
     );
 
-    const details = NotificationDetails(android: androidDetails);
-
     await _plugin.show(
       99999,
       '📊 今日のSNSレポートサイ！',
       '合計使用時間: ${hours}時間${minutes}分 / 制限超過: $overLimitCount回',
-      details,
+      const NotificationDetails(android: androidDetails),
     );
   }
 
-  /// モードに応じたランダムメッセージ取得
+  /// ランダムメッセージ取得
   static String _getRandomMessage(RhinoMode mode) {
     final List<String> messages;
     switch (mode) {
