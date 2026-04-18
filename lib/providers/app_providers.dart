@@ -1,9 +1,10 @@
 import 'dart:convert';
-import 'package:flutter/material.dart';
+import 'dart:math';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/app_usage.dart';
+import '../services/api_service.dart';
 
 /// SharedPreferences プロバイダー
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -303,5 +304,64 @@ class UserGoalNotifier extends StateNotifier<String> {
   void setGoal(String goal) {
     state = goal;
     _prefs.setString('userGoal', goal);
+  }
+}
+
+/// ユーザーID（匿名・デバイス固有）
+final userIdProvider = StateNotifierProvider<UserIdNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return UserIdNotifier(prefs);
+});
+
+class UserIdNotifier extends StateNotifier<String> {
+  final SharedPreferences _prefs;
+
+  UserIdNotifier(this._prefs) : super('') {
+    final existing = _prefs.getString('userId');
+    if (existing != null && existing.isNotEmpty) {
+      state = existing;
+    } else {
+      final newId = 'user_${DateTime.now().millisecondsSinceEpoch}_${Random().nextInt(9999).toString().padLeft(4, '0')}';
+      state = newId;
+      _prefs.setString('userId', newId);
+    }
+  }
+}
+
+/// 表示名
+final displayNameProvider = StateNotifierProvider<DisplayNameNotifier, String>((ref) {
+  final prefs = ref.watch(sharedPreferencesProvider);
+  return DisplayNameNotifier(prefs);
+});
+
+class DisplayNameNotifier extends StateNotifier<String> {
+  final SharedPreferences _prefs;
+
+  DisplayNameNotifier(this._prefs) : super(_prefs.getString('displayName') ?? 'あなた');
+
+  void setName(String name) {
+    state = name;
+    _prefs.setString('displayName', name);
+  }
+}
+
+/// ランキングデータ（API経由）
+final rankingDataProvider = StateNotifierProvider<RankingDataNotifier, AsyncValue<List<UserRankingData>>>((ref) {
+  return RankingDataNotifier();
+});
+
+class RankingDataNotifier extends StateNotifier<AsyncValue<List<UserRankingData>>> {
+  RankingDataNotifier() : super(const AsyncValue.loading()) {
+    fetch();
+  }
+
+  Future<void> fetch({String sortBy = 'efficiencyScore'}) async {
+    state = const AsyncValue.loading();
+    try {
+      final data = await ApiService.getRankings(sortBy: sortBy);
+      state = AsyncValue.data(data);
+    } catch (e, st) {
+      state = AsyncValue.error(e, st);
+    }
   }
 }
