@@ -36,21 +36,32 @@ class AnalysisScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildHealthScoreCard(context, report),
+          _AnimateOnVisible(
+            builder: (anim) => _buildHealthScoreCard(context, report, anim),
+          ),
           const SizedBox(height: 20),
           _buildAdviceCard(context, report),
           const SizedBox(height: 20),
           _buildSimpleSummary(context, report, timeLimit),
           const SizedBox(height: 20),
-          _buildTrendChart(context, data, report, timeLimit),
+          _AnimateOnVisible(
+            builder: (anim) =>
+                _buildTrendChart(context, data, report, timeLimit, anim),
+          ),
           const SizedBox(height: 20),
-          _buildDayOfWeekChart(context, report),
+          _AnimateOnVisible(
+            builder: (anim) => _buildDayOfWeekChart(context, report, anim),
+          ),
           const SizedBox(height: 20),
-          _buildHourlyHeatmap(context, report),
+          _AnimateOnVisible(
+            builder: (anim) => _buildHourlyHeatmap(context, report, anim),
+          ),
           const SizedBox(height: 20),
           _buildUsageTypeCard(context, report),
           const SizedBox(height: 20),
-          _buildPerAppComparison(context, report),
+          _AnimateOnVisible(
+            builder: (anim) => _buildPerAppComparison(context, report, anim),
+          ),
           const SizedBox(height: 20),
           _buildAnomalyCard(context, report),
           const SizedBox(height: 32),
@@ -60,7 +71,8 @@ class AnalysisScreen extends ConsumerWidget {
   }
 
   // ========== ヘルススコア ==========
-  Widget _buildHealthScoreCard(BuildContext context, AnalyticsReport report) {
+  Widget _buildHealthScoreCard(
+      BuildContext context, AnalyticsReport report, Animation<double> animation) {
     final score = report.healthScore;
     Color scoreColor;
     String label;
@@ -118,47 +130,55 @@ class AnalysisScreen extends ConsumerWidget {
                   ),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              width: 130,
-              height: 130,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  SizedBox(
-                    width: 130,
-                    height: 130,
-                    child: CircularProgressIndicator(
-                      value: score / 100,
-                      strokeWidth: 12,
-                      backgroundColor: Colors.grey.withValues(alpha: 0.15),
-                      valueColor: AlwaysStoppedAnimation(scoreColor),
-                      strokeCap: StrokeCap.round,
-                    ),
-                  ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
+            AnimatedBuilder(
+              animation: animation,
+              builder: (context, child) {
+                final animatedScore = score * animation.value;
+                return SizedBox(
+                  width: 130,
+                  height: 130,
+                  child: Stack(
+                    alignment: Alignment.center,
                     children: [
-                      Text(
-                        '${score.round()}',
-                        style: Theme.of(context)
-                            .textTheme
-                            .headlineLarge
-                            ?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: scoreColor,
-                            ),
-                      ),
-                      Text(
-                        '/ 100',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey.shade500,
+                      SizedBox(
+                        width: 130,
+                        height: 130,
+                        child: CircularProgressIndicator(
+                          value: animatedScore / 100,
+                          strokeWidth: 12,
+                          backgroundColor:
+                              Colors.grey.withValues(alpha: 0.15),
+                          valueColor:
+                              AlwaysStoppedAnimation(scoreColor),
+                          strokeCap: StrokeCap.round,
                         ),
+                      ),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '${animatedScore.round()}',
+                            style: Theme.of(context)
+                                .textTheme
+                                .headlineLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: scoreColor,
+                                ),
+                          ),
+                          Text(
+                            '/ 100',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey.shade500,
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
-                ],
-              ),
+                );
+              },
             ),
             const SizedBox(height: 16),
             Container(
@@ -342,8 +362,9 @@ class AnalysisScreen extends ConsumerWidget {
   }
 
   // ========== トレンドチャート ==========
-  Widget _buildTrendChart(BuildContext context, List<DailyUsageSummary> data,
-      AnalyticsReport report, int timeLimit) {
+  Widget _buildTrendChart(BuildContext context,
+      List<DailyUsageSummary> data, AnalyticsReport report, int timeLimit,
+      Animation<double> animation) {
     if (data.isEmpty) return const SizedBox.shrink();
 
     final trend = report.trend;
@@ -441,8 +462,10 @@ class AnalysisScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             SizedBox(
               height: 220,
-              child: LineChart(
-                LineChartData(
+              child: AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) => LineChart(
+                  LineChartData(
                   minY: 0,
                   maxY: maxY,
                   gridData: FlGridData(
@@ -495,7 +518,8 @@ class AnalysisScreen extends ConsumerWidget {
                     LineChartBarData(
                       spots: data.asMap().entries.map((e) {
                         return FlSpot(
-                            e.key.toDouble(), e.value.totalMinutes.toDouble());
+                            e.key.toDouble(),
+                            e.value.totalMinutes.toDouble() * animation.value);
                       }).toList(),
                       isCurved: false,
                       color: primaryColor.withValues(alpha: 0.4),
@@ -512,7 +536,8 @@ class AnalysisScreen extends ConsumerWidget {
                     ),
                     LineChartBarData(
                       spots: trend.movingAverage.asMap().entries.map((e) {
-                        return FlSpot(e.key.toDouble(), e.value);
+                        return FlSpot(
+                            e.key.toDouble(), e.value * animation.value);
                       }).toList(),
                       isCurved: true,
                       color: accentColor,
@@ -543,6 +568,8 @@ class AnalysisScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  ),
+                  duration: Duration.zero,
                 ),
               ),
             ),
@@ -605,7 +632,8 @@ class AnalysisScreen extends ConsumerWidget {
   }
 
   // ========== 曜日別パターン ==========
-  Widget _buildDayOfWeekChart(BuildContext context, AnalyticsReport report) {
+  Widget _buildDayOfWeekChart(
+      BuildContext context, AnalyticsReport report, Animation<double> animation) {
     final pattern = report.dayOfWeekPattern;
     if (pattern.averageByDay.isEmpty) return const SizedBox.shrink();
 
@@ -671,8 +699,10 @@ class AnalysisScreen extends ConsumerWidget {
             const SizedBox(height: 16),
             SizedBox(
               height: 180,
-              child: BarChart(
-                BarChartData(
+              child: AnimatedBuilder(
+                animation: animation,
+                builder: (context, _) => BarChart(
+                  BarChartData(
                   alignment: BarChartAlignment.spaceAround,
                   maxY: maxVal * 1.2,
                   barGroups: List.generate(7, (i) {
@@ -685,7 +715,7 @@ class AnalysisScreen extends ConsumerWidget {
                       x: i,
                       barRods: [
                         BarChartRodData(
-                          toY: val,
+                          toY: val * animation.value,
                           color: isPeak
                               ? Colors.red
                               : isWeekend
@@ -745,6 +775,8 @@ class AnalysisScreen extends ConsumerWidget {
                   gridData: const FlGridData(show: false),
                   borderData: FlBorderData(show: false),
                 ),
+                  duration: Duration.zero,
+                ),
               ),
             ),
           ],
@@ -754,7 +786,8 @@ class AnalysisScreen extends ConsumerWidget {
   }
 
   // ========== 時間帯別ヒートマップ ==========
-  Widget _buildHourlyHeatmap(BuildContext context, AnalyticsReport report) {
+  Widget _buildHourlyHeatmap(
+      BuildContext context, AnalyticsReport report, Animation<double> animation) {
     final hourly = report.hourlyPattern;
     if (hourly.averageByHour.isEmpty) return const SizedBox.shrink();
 
@@ -846,13 +879,16 @@ class AnalysisScreen extends ConsumerWidget {
                           Text(slot['label'] as String, style: const TextStyle(fontSize: 12)),
                     ),
                     Expanded(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: ratio.clamp(0.0, 1.0),
-                          backgroundColor: Colors.grey.withValues(alpha: 0.12),
-                          valueColor: AlwaysStoppedAnimation(slotColor),
-                          minHeight: 14,
+                      child: AnimatedBuilder(
+                        animation: animation,
+                        builder: (context, _) => ClipRRect(
+                          borderRadius: BorderRadius.circular(4),
+                          child: LinearProgressIndicator(
+                            value: (ratio * animation.value).clamp(0.0, 1.0),
+                            backgroundColor: Colors.grey.withValues(alpha: 0.12),
+                            valueColor: AlwaysStoppedAnimation(slotColor),
+                            minHeight: 14,
+                          ),
                         ),
                       ),
                     ),
@@ -1080,7 +1116,8 @@ class AnalysisScreen extends ConsumerWidget {
   }
 
   // ========== アプリ別比較 ==========
-  Widget _buildPerAppComparison(BuildContext context, AnalyticsReport report) {
+  Widget _buildPerAppComparison(
+      BuildContext context, AnalyticsReport report, Animation<double> animation) {
     if (report.perAppStats.isEmpty) return const SizedBox.shrink();
 
     final appNames = {
@@ -1171,13 +1208,16 @@ class AnalysisScreen extends ConsumerWidget {
                       ],
                     ),
                     const SizedBox(height: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: ratio.clamp(0.0, 1.0),
-                        backgroundColor: Colors.grey.withValues(alpha: 0.1),
-                        valueColor: AlwaysStoppedAnimation(app.color),
-                        minHeight: 8,
+                    AnimatedBuilder(
+                      animation: animation,
+                      builder: (context, _) => ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: (ratio * animation.value).clamp(0.0, 1.0),
+                          backgroundColor: Colors.grey.withValues(alpha: 0.1),
+                          valueColor: AlwaysStoppedAnimation(app.color),
+                          minHeight: 8,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 6),
@@ -1369,6 +1409,71 @@ class AnalysisScreen extends ConsumerWidget {
       return '使いすぎる日のムラがあるサイ — 休日の過ごし方を工夫するサイ';
     }
     return 'バランスは悪くないサイ — あと少し意識すれば理想的サイ';
+  }
+}
+
+/// スクロールで表示領域に入ったときにアニメーションを開始するウィジェット
+class _AnimateOnVisible extends StatefulWidget {
+  final Widget Function(Animation<double> animation) builder;
+  final Duration duration;
+
+  const _AnimateOnVisible({
+    required this.builder,
+    this.duration = const Duration(milliseconds: 1200),
+  });
+
+  @override
+  State<_AnimateOnVisible> createState() => _AnimateOnVisibleState();
+}
+
+class _AnimateOnVisibleState extends State<_AnimateOnVisible>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+  bool _triggered = false;
+  ScrollPosition? _scrollPosition;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: widget.duration,
+    );
+    _animation = CurvedAnimation(
+      parent: _controller,
+      curve: Curves.easeOutCubic,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _scrollPosition = Scrollable.maybeOf(context)?.position;
+      _scrollPosition?.addListener(_onScroll);
+      _onScroll();
+    });
+  }
+
+  void _onScroll() {
+    if (_triggered || !mounted) return;
+    final box = context.findRenderObject() as RenderBox?;
+    if (box == null || !box.hasSize) return;
+    final pos = box.localToGlobal(Offset.zero);
+    final viewportHeight = MediaQuery.of(context).size.height;
+    if (pos.dy < viewportHeight * 0.85) {
+      _triggered = true;
+      _controller.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollPosition?.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return widget.builder(_animation);
   }
 }
 
