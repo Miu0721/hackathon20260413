@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-import 'package:web/web.dart' as web;
 import '../constants/app_constants.dart';
 
 /// 通知サービス（サイの性格モード対応 + FCM）
@@ -154,18 +153,9 @@ class NotificationService {
     }
   }
 
-  /// Web用の通知表示
+  /// Web用の通知表示（スタブ - Androidでは未使用）
   static void _showWebNotification(String title, String body) {
-    try {
-      final notification = web.Notification(
-        title,
-        web.NotificationOptions(body: body, icon: 'icons/Icon-192.png'),
-      );
-      // 通知を表示（自動的に表示される）
-      print('Web通知を表示: $title');
-    } catch (e) {
-      print('Web通知エラー: $e');
-    }
+    print('Web通知はこのプラットフォームではサポートされていません: $title');
   }
 
   /// FCM通知タップ時の処理
