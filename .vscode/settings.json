@@ -1,3 +1,4 @@
 {
-    "claudeCode.allowDangerouslySkipPermissions": true
+    "claudeCode.allowDangerouslySkipPermissions": true,
+    "claudeCode.model": "anthropic.claude-sonnet-4-6"
 }

@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
 import '../models/app_usage.dart';
 import '../services/api_service.dart';
+import '../services/firebase_service.dart';
 
 /// SharedPreferences プロバイダー
 final sharedPreferencesProvider = Provider<SharedPreferences>((ref) {
@@ -345,7 +346,7 @@ class DisplayNameNotifier extends StateNotifier<String> {
   }
 }
 
-/// ランキングデータ（API経由）
+/// ランキングデータ（Firebase経由）
 final rankingDataProvider = StateNotifierProvider<RankingDataNotifier, AsyncValue<List<UserRankingData>>>((ref) {
   return RankingDataNotifier();
 });
@@ -358,10 +359,39 @@ class RankingDataNotifier extends StateNotifier<AsyncValue<List<UserRankingData>
   Future<void> fetch({String sortBy = 'efficiencyScore'}) async {
     state = const AsyncValue.loading();
     try {
-      final data = await ApiService.getRankings(sortBy: sortBy);
+      List<UserRankingData> data;
+
+      switch (sortBy) {
+        case 'weeklyTotalMinutes':
+          data = await FirebaseService.getRankingsByUsageTime();
+          break;
+        case 'streakDays':
+          data = await FirebaseService.getRankingsByStreak();
+          break;
+        default:
+          data = await FirebaseService.getRankingsByScore();
+      }
+
       state = AsyncValue.data(data);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }
+  }
+
+  /// 自分のデータをFirestoreに送信
+  Future<bool> syncMyData({
+    required String userId,
+    required String displayName,
+    required int weeklyTotalMinutes,
+    required int streakDays,
+    required double efficiencyScore,
+  }) async {
+    return await FirebaseService.updateUserRanking(
+      userId: userId,
+      displayName: displayName,
+      weeklyTotalMinutes: weeklyTotalMinutes,
+      streakDays: streakDays,
+      efficiencyScore: efficiencyScore,
+    );
   }
 }

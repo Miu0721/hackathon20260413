@@ -9,6 +9,7 @@ import '../providers/app_providers.dart';
 import '../services/usage_stats_service.dart';
 import '../services/notification_service.dart';
 import '../services/sound_service.dart';
+import '../services/ranking_sync_service.dart';
 import '../widgets/common_widgets.dart';
 
 // ── デバッグ用: 0=実データ, 1=good, 2=warning, 3=over ──
@@ -33,11 +34,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       const Duration(seconds: 30),
       (_) => _loadUsageData(),
     );
+
+    // ランキング自動同期を開始
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      RankingSyncService.startPeriodicSync(ref);
+    });
   }
 
   @override
   void dispose() {
     _refreshTimer?.cancel();
+    RankingSyncService.stopPeriodicSync();
     super.dispose();
   }
 

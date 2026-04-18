@@ -87,12 +87,10 @@ class NotificationService {
   static String _getRandomMessage(RhinoMode mode) {
     final List<String> messages;
     switch (mode) {
-      case RhinoMode.strict:
-        messages = strictMessages;
-      case RhinoMode.gentle:
-        messages = gentleMessages;
-      case RhinoMode.funny:
-        messages = funnyMessages;
+      case RhinoMode.normal:
+        messages = normalRepeatMessages;
+      case RhinoMode.urusai:
+        messages = urusaiMessages;
     }
     return messages[_random.nextInt(messages.length)];
   }

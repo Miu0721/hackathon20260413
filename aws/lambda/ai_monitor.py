@@ -7,7 +7,7 @@ bedrock = boto3.client('bedrock-runtime', region_name='us-east-1')
 s3 = boto3.client('s3')
 
 BUCKET_NAME = os.environ.get('SCREENSHOTS_BUCKET', 'sabori-screenshots')
-MODEL_ID = 'anthropic.claude-sonnet-4-6-v1'
+MODEL_ID = 'us.anthropic.claude-sonnet-4-6-v1:0'
 
 
 def _cors_response(status_code, body):
