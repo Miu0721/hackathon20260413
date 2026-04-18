@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'firebase_options.dart';
 import 'constants/app_constants.dart';
 import 'providers/app_providers.dart';
 import 'services/notification_service.dart';
@@ -9,9 +12,28 @@ import 'screens/settings_screen.dart';
 import 'screens/analysis_screen.dart';
 import 'screens/ranking_screen.dart';
 
+// バックグラウンドメッセージハンドラ（トップレベル関数にする必要あり）
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  print('バックグラウンドメッセージ受信: ${message.messageId}');
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Firebase初期化
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  // バックグラウンドハンドラを登録
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+
+  // 通知サービス初期化
   await NotificationService.initialize();
+  await NotificationService.requestPermission();
+  await NotificationService.registerToken();
+  await NotificationService.setupFCMListeners();
+
   final prefs = await SharedPreferences.getInstance();
 
   runApp(
