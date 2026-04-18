@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:web/web.dart' as web;
 import '../constants/app_constants.dart';
 
 /// 通知サービス（サイの性格モード対応 + FCM）
@@ -121,26 +123,49 @@ class NotificationService {
     final notification = message.notification;
     if (notification == null) return;
 
-    const androidDetails = AndroidNotificationDetails(
-      'fcm_channel',
-      'プッシュ通知',
-      channelDescription: 'サーバーからのプッシュ通知',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-    );
-    const details = NotificationDetails(
-      android: androidDetails,
-      iOS: DarwinNotificationDetails(),
-    );
+    final title = notification.title ?? 'お知らせ';
+    final body = notification.body ?? '';
 
-    _plugin.show(
-      notification.hashCode,
-      notification.title,
-      notification.body,
-      details,
-      payload: jsonEncode(message.data),
-    );
+    if (kIsWeb) {
+      // Web: ブラウザのNotification APIを使用
+      _showWebNotification(title, body);
+    } else {
+      // Android/iOS: flutter_local_notificationsを使用
+      const androidDetails = AndroidNotificationDetails(
+        'fcm_channel',
+        'プッシュ通知',
+        channelDescription: 'サーバーからのプッシュ通知',
+        importance: Importance.high,
+        priority: Priority.high,
+        icon: '@mipmap/ic_launcher',
+      );
+      const details = NotificationDetails(
+        android: androidDetails,
+        iOS: DarwinNotificationDetails(),
+      );
+
+      _plugin.show(
+        notification.hashCode,
+        title,
+        body,
+        details,
+        payload: jsonEncode(message.data),
+      );
+    }
+  }
+
+  /// Web用の通知表示
+  static void _showWebNotification(String title, String body) {
+    try {
+      final notification = web.Notification(
+        title,
+        web.NotificationOptions(body: body, icon: 'icons/Icon-192.png'),
+      );
+      // 通知を表示（自動的に表示される）
+      print('Web通知を表示: $title');
+    } catch (e) {
+      print('Web通知エラー: $e');
+    }
   }
 
   /// FCM通知タップ時の処理
