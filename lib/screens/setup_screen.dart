@@ -138,10 +138,10 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                         ),
                         const SizedBox(height: 12),
                         Slider(
-                          value: _selectedGoalMinutes.toDouble(),
-                          min: 10,
-                          max: 180,
-                          divisions: 17,
+                          value: _selectedGoalMinutes.toDouble().clamp(kTimeLimitMin, kTimeLimitMax),
+                          min: kTimeLimitMin,
+                          max: kTimeLimitMax,
+                          divisions: kTimeLimitDivisions,
                           label: '$_selectedGoalMinutes分',
                           activeColor: primaryColor,
                           inactiveColor: accentColor.withAlpha(60),
@@ -151,8 +151,8 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('10分', style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
-                            Text('180分', style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
+                            Text(kTimeLimitMinLabel, style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
+                            Text(kTimeLimitMaxLabel, style: TextStyle(fontSize: 12, color: isDark ? Colors.white54 : Colors.black45)),
                           ],
                         ),
                       ],

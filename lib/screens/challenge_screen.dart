@@ -320,10 +320,10 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
               const SizedBox(height: 16),
               Text('目標時間: $targetMinutes分'),
               Slider(
-                value: targetMinutes.toDouble(),
-                min: 10,
-                max: 180,
-                divisions: 17,
+                value: targetMinutes.toDouble().clamp(kTimeLimitMin, kTimeLimitMax),
+                min: kTimeLimitMin,
+                max: kTimeLimitMax,
+                divisions: kTimeLimitDivisions,
                 label: '$targetMinutes分',
                 activeColor: primaryColor,
                 onChanged: (v) {

@@ -4,32 +4,43 @@ import android.app.*
 import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
 import java.util.Calendar
 
 class UsageMonitorService : Service() {
 
     companion object {
         const val CHANNEL_ID_FOREGROUND = "usage_monitor_channel"
-        const val CHANNEL_ID_ALERT = "rhino_alert"
+        const val CHANNEL_ID_ALERT = "sabori_monitor_alert_v1"
+        const val CHANNEL_ID_URUSAI = "sabori_urusai_alert_v1"
         const val NOTIFICATION_ID_FOREGROUND = 1
-        const val CHECK_INTERVAL_MS = 30000L // 30秒ごとにチェック
+        private const val URUSAI_NOTIF_ID_START = 5001
+        private const val URUSAI_NOTIF_ID_COUNT = 8
 
         const val ACTION_START = "START"
         const val ACTION_STOP = "STOP"
+        const val ACTION_TEST_NOTIFY = "TEST_NOTIFY"
         const val EXTRA_TIME_LIMIT = "time_limit"
+        const val EXTRA_MODE = "mode"
+        const val EXTRA_NOTIF_INTERVAL = "notif_interval"
+
+        const val MODE_NORMAL = "normal"
+        const val MODE_URUSAI = "urusai"
     }
 
     private val handler = Handler(Looper.getMainLooper())
     private var isRunning = false
-    private var timeLimitMinutes = 60 // デフォルト60分
+    private var timeLimitMinutes = 60
+    private var mode = MODE_NORMAL
+    private var notifIntervalMinutes = 5
     private var lastAlertTime = 0L
-    private val alertCooldownMs = 300000L // 5分間は再通知しない
+    private var alertCount = 0
+    private var monitoringStartTime = 0L
 
     private val targetPackages = listOf(
         "com.instagram.android",
@@ -37,14 +48,51 @@ class UsageMonitorService : Service() {
         "com.zhiliaoapp.musically"
     )
 
+    private val normalCheckIntervalMs = if (BuildConfig.TEST_MODE) 5000L else 30000L
+    private val urusaiCheckIntervalMs = 3000L
+
     private val checkRunnable = object : Runnable {
         override fun run() {
             if (isRunning) {
                 checkUsageAndNotify()
-                handler.postDelayed(this, CHECK_INTERVAL_MS)
+                val interval = if (mode == MODE_URUSAI && cachedOverLimit) {
+                    urusaiCheckIntervalMs
+                } else {
+                    normalCheckIntervalMs
+                }
+                handler.postDelayed(this, interval)
             }
         }
     }
+
+    private val normalFirstMessages = listOf(
+        "制限時間になりました。SNSをやめてくだサイ！🦏",
+        "制限時間を超えました。そろそろ休憩しなサイ🦏",
+        "時間です！SNSから離れてくだサイ🦏"
+    )
+
+    private val normalRepeatMessages = listOf(
+        "同じことを言わせないでね？今すぐやめなサイ！🦏💢",
+        "まだ見てるの？そろそろ終わりにしなサイ！🦏",
+        "時間オーバーです。今すぐやめるべきです！🦏💢",
+        "いい加減にするサイ！スマホを置きなサイ！🦏",
+        "まだSNS見てるサイか？やめなサイ！🦏💢",
+        "何度も言わせないでほしいサイ！やめなサイ！🦏"
+    )
+
+    private val urusaiMessages = listOf(
+        "やめなサイ！やめなサイ！やめなサイ！🦏💢💢💢",
+        "まだ見てる！？今すぐやめなサイ！！🦏💢",
+        "ストップ！！SNSやめなサイ！！！🦏🚨",
+        "警告！警告！時間オーバー！！🚨🦏",
+        "やめろサイ！！やめろサイ！！🦏💢💢",
+        "うるサイ！うるサイ！やめるまで止まらないサイ！🦏",
+        "サイはマジで怒ってるサイ！！！🦏💢💢💢",
+        "今すぐ閉じるサイ！！聞こえてるサイ！？🦏"
+    )
+
+    private var cachedOverLimit = false
+    private var urusaiNotifIdIndex = 0
 
     override fun onCreate() {
         super.onCreate()
@@ -55,10 +103,18 @@ class UsageMonitorService : Service() {
         when (intent?.action) {
             ACTION_START -> {
                 timeLimitMinutes = intent.getIntExtra(EXTRA_TIME_LIMIT, 60)
+                mode = intent.getStringExtra(EXTRA_MODE) ?: MODE_NORMAL
+                notifIntervalMinutes = intent.getIntExtra(EXTRA_NOTIF_INTERVAL, 5)
+                alertCount = 0
+                lastAlertTime = 0L
+                urusaiNotifIdIndex = 0
                 startMonitoring()
             }
             ACTION_STOP -> {
                 stopMonitoring()
+            }
+            ACTION_TEST_NOTIFY -> {
+                showAlertNotification(timeLimitMinutes, forceFirst = false)
             }
         }
         return START_STICKY
@@ -68,7 +124,6 @@ class UsageMonitorService : Service() {
 
     private fun createNotificationChannels() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            // 常駐通知用チャンネル
             val foregroundChannel = NotificationChannel(
                 CHANNEL_ID_FOREGROUND,
                 "使用時間監視",
@@ -77,7 +132,6 @@ class UsageMonitorService : Service() {
                 description = "SNS使用時間をリアルタイム監視中"
             }
 
-            // アラート通知用チャンネル
             val alertChannel = NotificationChannel(
                 CHANNEL_ID_ALERT,
                 "サイの警告通知",
@@ -87,15 +141,28 @@ class UsageMonitorService : Service() {
                 enableVibration(true)
             }
 
+            val urusaiChannel = NotificationChannel(
+                CHANNEL_ID_URUSAI,
+                "うるサイ警告（超強）",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "うるサイモードの連続警告"
+                enableVibration(true)
+                setBypassDnd(false)
+            }
+
             val manager = getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(foregroundChannel)
             manager.createNotificationChannel(alertChannel)
+            manager.createNotificationChannel(urusaiChannel)
         }
     }
 
     private fun startMonitoring() {
         if (isRunning) return
         isRunning = true
+        monitoringStartTime = System.currentTimeMillis()
+        cachedOverLimit = false
 
         val notification = createForegroundNotification()
         startForeground(NOTIFICATION_ID_FOREGROUND, notification)
@@ -117,8 +184,9 @@ class UsageMonitorService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
+        val modeLabel = if (mode == MODE_URUSAI) "うるサイ" else "通常"
         return NotificationCompat.Builder(this, CHANNEL_ID_FOREGROUND)
-            .setContentTitle("🦏 SNS監視中")
+            .setContentTitle("🦏 SNS監視中（${modeLabel}モード）")
             .setContentText("制限時間: ${timeLimitMinutes}分")
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
@@ -129,45 +197,121 @@ class UsageMonitorService : Service() {
     private fun checkUsageAndNotify() {
         val totalMinutes = getTodayTotalUsageMinutes()
 
-        // 常駐通知を更新
         updateForegroundNotification(totalMinutes)
 
-        // 制限超過チェック
-        if (totalMinutes >= timeLimitMinutes) {
-            val now = System.currentTimeMillis()
-            if (now - lastAlertTime > alertCooldownMs) {
-                showAlertNotification(totalMinutes)
-                lastAlertTime = now
+        val overLimit = totalMinutes >= timeLimitMinutes
+        cachedOverLimit = overLimit
+
+        if (!overLimit) return
+
+        // このアプリ自体が前景の場合は全モードで通知しない
+        if (isSaboriActivityInForeground()) {
+            android.util.Log.d("SaboriMonitor", "Skipping: sabori app is in foreground")
+            return
+        }
+
+        // 本番モード: SNSアプリ使用中のみ通知
+        if (!BuildConfig.TEST_MODE && !isCurrentlyUsingSns()) return
+
+        when (mode) {
+            MODE_URUSAI -> {
+                // うるサイモード: 約3秒ごとに通知（1秒はAndroidレート制限で抑制されるため）
+                showUrusaiNotification(totalMinutes)
+            }
+            else -> {
+                // 通常モード: 再通知間隔に従う（初回は即時）
+                val now = System.currentTimeMillis()
+                val intervalMs = if (BuildConfig.TEST_MODE) {
+                    notifIntervalMinutes * 1000L
+                } else {
+                    notifIntervalMinutes * 60000L
+                }
+                if (alertCount == 0 || now - lastAlertTime >= intervalMs) {
+                    val isFirst = alertCount == 0
+                    showAlertNotification(totalMinutes, forceFirst = isFirst)
+                    lastAlertTime = now
+                    alertCount++
+                }
             }
         }
     }
 
     private fun getTodayTotalUsageMinutes(): Int {
+        if (BuildConfig.TEST_MODE) {
+            val elapsedMs = System.currentTimeMillis() - monitoringStartTime
+            return (elapsedMs / 60000).toInt()
+        }
         val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
 
         val calendar = Calendar.getInstance()
-        val endTime = calendar.timeInMillis
-
         calendar.set(Calendar.HOUR_OF_DAY, 0)
         calendar.set(Calendar.MINUTE, 0)
         calendar.set(Calendar.SECOND, 0)
         calendar.set(Calendar.MILLISECOND, 0)
-        val startTime = calendar.timeInMillis
+        val startOfDay = calendar.timeInMillis
 
-        val stats = usageStatsManager.queryUsageStats(
-            UsageStatsManager.INTERVAL_DAILY,
-            startTime,
-            endTime
-        )
+        val events = usageStatsManager.queryEvents(startOfDay, now)
+        val event = android.app.usage.UsageEvents.Event()
 
         var totalMs = 0L
-        for (stat in stats) {
-            if (stat.packageName in targetPackages) {
-                totalMs += stat.totalTimeInForeground
+        val sessionStart = mutableMapOf<String, Long>()
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName !in targetPackages) continue
+
+            when (event.eventType) {
+                android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND,
+                android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED -> {
+                    if (!sessionStart.containsKey(event.packageName)) {
+                        sessionStart[event.packageName] = event.timeStamp
+                    }
+                }
+                android.app.usage.UsageEvents.Event.MOVE_TO_BACKGROUND,
+                android.app.usage.UsageEvents.Event.ACTIVITY_PAUSED -> {
+                    val start = sessionStart.remove(event.packageName)
+                    if (start != null) {
+                        totalMs += event.timeStamp - start
+                    }
+                }
             }
         }
 
+        for ((_, start) in sessionStart) {
+            totalMs += now - start
+        }
+
         return (totalMs / 60000).toInt()
+    }
+
+    private fun isCurrentlyUsingSns(): Boolean {
+        val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
+        val now = System.currentTimeMillis()
+
+        val calendar = Calendar.getInstance()
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        val startOfDay = calendar.timeInMillis
+
+        val events = usageStatsManager.queryEvents(startOfDay, now)
+        val event = android.app.usage.UsageEvents.Event()
+
+        val lastEventType = mutableMapOf<String, Int>()
+
+        while (events.hasNextEvent()) {
+            events.getNextEvent(event)
+            if (event.packageName in targetPackages) {
+                lastEventType[event.packageName] = event.eventType
+            }
+        }
+
+        return lastEventType.values.any { type ->
+            type == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND ||
+            type == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED
+        }
     }
 
     private fun updateForegroundNotification(currentMinutes: Int) {
@@ -177,11 +321,19 @@ class UsageMonitorService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val status = if (currentMinutes >= timeLimitMinutes) "⚠️ 制限超過！" else "✓ 監視中"
+        val modeLabel = if (mode == MODE_URUSAI) "うるサイ" else "通常"
+        val (title, body) = when {
+            currentMinutes >= timeLimitMinutes ->
+                "🦏 ⚠️ 制限超過！（${modeLabel}）" to "使用: ${currentMinutes}分 / 制限: ${timeLimitMinutes}分"
+            BuildConfig.TEST_MODE ->
+                "🦏 テスト監視中（${modeLabel}）" to "経過: ${currentMinutes}分 / 制限: ${timeLimitMinutes}分（残り${timeLimitMinutes - currentMinutes}分）"
+            else ->
+                "🦏 ✓ 監視中（${modeLabel}）" to "使用: ${currentMinutes}分 / 制限: ${timeLimitMinutes}分"
+        }
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID_FOREGROUND)
-            .setContentTitle("🦏 $status")
-            .setContentText("今日の使用: ${currentMinutes}分 / 制限: ${timeLimitMinutes}分")
+            .setContentTitle(title)
+            .setContentText(body)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setOngoing(true)
@@ -191,14 +343,25 @@ class UsageMonitorService : Service() {
         manager.notify(NOTIFICATION_ID_FOREGROUND, notification)
     }
 
-    private fun showAlertNotification(currentMinutes: Int) {
-        val messages = listOf(
-            "SNS使いすぎサイ！もう${currentMinutes}分も使ってるサイ！",
-            "スマホを置くサイ！目が疲れるサイ！",
-            "制限時間を超えたサイ！休憩するサイ！",
-            "サイは怒ってるサイ！スマホから離れるサイ！"
-        )
-        val message = messages.random()
+    private fun showAlertNotification(currentMinutes: Int, forceFirst: Boolean) {
+        val notifManager = NotificationManagerCompat.from(this)
+        if (!notifManager.areNotificationsEnabled()) {
+            android.util.Log.w("SaboriMonitor", "Notifications disabled by user")
+            return
+        }
+
+        val (title, message) = when (mode) {
+            MODE_URUSAI -> {
+                "🦏💢 やめなサイ！！" to urusaiMessages.random()
+            }
+            else -> {
+                if (forceFirst) {
+                    "🦏 制限時間超過" to normalFirstMessages.random()
+                } else {
+                    "🦏💢 まだ見てるサイ！？" to normalRepeatMessages.random()
+                }
+            }
+        }
 
         val intent = packageManager.getLaunchIntentForPackage(packageName)
         val pendingIntent = PendingIntent.getActivity(
@@ -207,16 +370,61 @@ class UsageMonitorService : Service() {
         )
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID_ALERT)
-            .setContentTitle("🦏 SNS使いすぎサイ！")
+            .setContentTitle(title)
             .setContentText(message)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentIntent(pendingIntent)
             .setAutoCancel(true)
-            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setDefaults(NotificationCompat.DEFAULT_ALL)
             .build()
 
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.notify(System.currentTimeMillis().toInt(), notification)
+        val notifId = (System.currentTimeMillis() % 90000 + 10000).toInt()
+        notifManager.notify(notifId, notification)
+    }
+
+    private fun showUrusaiNotification(currentMinutes: Int) {
+        val notifManager = NotificationManagerCompat.from(this)
+        if (!notifManager.areNotificationsEnabled()) {
+            android.util.Log.w("SaboriMonitor", "Notifications disabled by user")
+            return
+        }
+
+        val message = urusaiMessages.random()
+
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        val pendingIntent = PendingIntent.getActivity(
+            this, 0, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val notifId = URUSAI_NOTIF_ID_START + urusaiNotifIdIndex
+        urusaiNotifIdIndex = (urusaiNotifIdIndex + 1) % URUSAI_NOTIF_ID_COUNT
+
+        val notification = NotificationCompat.Builder(this, CHANNEL_ID_URUSAI)
+            .setContentTitle("🦏💢 やめなサイ！！")
+            .setContentText(message)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(pendingIntent)
+            .setAutoCancel(false)
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
+            .build()
+
+        android.util.Log.d("SaboriMonitor", "Urusai notify id=$notifId msg=$message")
+        notifManager.notify(notifId, notification)
+    }
+
+    private fun isSaboriActivityInForeground(): Boolean {
+        val am = getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val processes = am.runningAppProcesses ?: return false
+        return processes.any {
+            it.processName == packageName &&
+            it.importance == android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
+        }
     }
 }

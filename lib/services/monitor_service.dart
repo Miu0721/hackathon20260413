@@ -5,10 +5,16 @@ class MonitorService {
   static const _channel = MethodChannel('com.sabori.app/monitor');
 
   /// 監視を開始
-  static Future<bool> startMonitoring({required int timeLimitMinutes}) async {
+  static Future<bool> startMonitoring({
+    required int timeLimitMinutes,
+    required String mode, // "normal" or "urusai"
+    int notificationIntervalMinutes = 5,
+  }) async {
     try {
       final result = await _channel.invokeMethod<bool>('startMonitoring', {
         'timeLimit': timeLimitMinutes,
+        'mode': mode,
+        'notifInterval': notificationIntervalMinutes,
       });
       return result ?? false;
     } on PlatformException catch (e) {
@@ -34,6 +40,17 @@ class MonitorService {
       final result = await _channel.invokeMethod<bool>('isMonitoring');
       return result ?? false;
     } on PlatformException {
+      return false;
+    }
+  }
+
+  /// テスト通知を即座に発火（制限時間に関係なく動作確認用）
+  static Future<bool> testNotify() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('testNotify');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      print('テスト通知エラー: $e');
       return false;
     }
   }

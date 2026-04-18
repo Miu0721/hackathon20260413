@@ -48,7 +48,9 @@ class MainActivity : FlutterActivity() {
             when (call.method) {
                 "startMonitoring" -> {
                     val timeLimit = call.argument<Int>("timeLimit") ?: 60
-                    startMonitoringService(timeLimit)
+                    val mode = call.argument<String>("mode") ?: "normal"
+                    val notifInterval = call.argument<Int>("notifInterval") ?: 5
+                    startMonitoringService(timeLimit, mode, notifInterval)
                     result.success(true)
                 }
                 "stopMonitoring" -> {
@@ -57,6 +59,14 @@ class MainActivity : FlutterActivity() {
                 }
                 "isMonitoring" -> {
                     result.success(isServiceRunning())
+                }
+                "testNotify" -> {
+                    // 制限時間に関係なく即座にテスト通知を発火
+                    val intent = Intent(this, UsageMonitorService::class.java).apply {
+                        action = UsageMonitorService.ACTION_TEST_NOTIFY
+                    }
+                    startService(intent)
+                    result.success(true)
                 }
                 else -> {
                     result.notImplemented()
@@ -109,10 +119,12 @@ class MainActivity : FlutterActivity() {
         return result
     }
 
-    private fun startMonitoringService(timeLimit: Int) {
+    private fun startMonitoringService(timeLimit: Int, mode: String, notifInterval: Int) {
         val intent = Intent(this, UsageMonitorService::class.java).apply {
             action = UsageMonitorService.ACTION_START
             putExtra(UsageMonitorService.EXTRA_TIME_LIMIT, timeLimit)
+            putExtra(UsageMonitorService.EXTRA_MODE, mode)
+            putExtra(UsageMonitorService.EXTRA_NOTIF_INTERVAL, notifInterval)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             startForegroundService(intent)
