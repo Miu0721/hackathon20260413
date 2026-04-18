@@ -102,6 +102,34 @@ class ApiService {
     }
   }
 
+  // ── Device Registration (Push Notifications) ──
+
+  static Future<bool> registerDevice({
+    required String userId,
+    required String token,
+    String platform = 'android',
+  }) async {
+    if (_useDemoMode) return true;
+
+    try {
+      final response = await http.post(
+        Uri.parse('$_baseUrl/devices/register'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({
+          'userId': userId,
+          'token': token,
+          'platform': platform,
+        }),
+      ).timeout(const Duration(seconds: 10));
+
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // ── Demo Data ──
+
   static List<UserRankingData> _getDemoRankings(String sortBy) {
     final List<UserRankingData> data = [
       const UserRankingData(userId: 'user_001', displayName: 'サイ太郎', weeklyTotalMinutes: 85, streakDays: 14, efficiencyScore: 92.4),
