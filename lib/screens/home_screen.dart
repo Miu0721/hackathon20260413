@@ -7,8 +7,6 @@ import '../constants/rhino_assets.dart';
 import '../models/app_usage.dart';
 import '../providers/app_providers.dart';
 import '../services/usage_stats_service.dart';
-import '../services/notification_service.dart';
-import '../services/sound_service.dart';
 import '../services/ranking_sync_service.dart';
 import '../widgets/common_widgets.dart';
 
@@ -54,19 +52,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     ref.read(usageDataProvider.notifier).updateUsage(usages);
 
-    final timeLimit = ref.read(timeLimitProvider);
-    final totalMinutes =
-        usages.fold<int>(0, (sum, u) => sum + u.usageTime.inMinutes);
-
-    if (totalMinutes > timeLimit) {
-      final mode = ref.read(rhinoModeProvider);
-      final soundEnabled = ref.read(soundEnabledProvider);
-      await NotificationService.showRhinoNotification(mode: mode);
-      if (soundEnabled) {
-        await SoundService.playRhinoSound();
-      }
-      ref.read(overLimitCountProvider.notifier).increment();
-    }
+    // アプリ内では通知しない（SNSアプリ使用中のみ通知）
+    // 使用時間の監視は継続するが、通知とサウンドは表示しない
 
     setState(() => _isLoading = false);
   }

@@ -93,6 +93,7 @@ class UsageMonitorService : Service() {
 
     private var cachedOverLimit = false
     private var urusaiNotifIdIndex = 0
+    private var wasUsingSns = false
 
     override fun onCreate() {
         super.onCreate()
@@ -202,16 +203,30 @@ class UsageMonitorService : Service() {
         val overLimit = totalMinutes >= timeLimitMinutes
         cachedOverLimit = overLimit
 
-        if (!overLimit) return
+        if (!overLimit) {
+            wasUsingSns = false
+            return
+        }
 
         // このアプリ自体が前景の場合は全モードで通知しない
         if (isSaboriActivityInForeground()) {
             android.util.Log.d("SaboriMonitor", "Skipping: sabori app is in foreground")
+            wasUsingSns = false
             return
         }
 
         // 本番モード: SNSアプリ使用中のみ通知
-        if (!BuildConfig.TEST_MODE && !isCurrentlyUsingSns()) return
+        val isUsingSns = isCurrentlyUsingSns()
+        android.util.Log.d("SaboriMonitor", "isUsingSns=$isUsingSns, wasUsingSns=$wasUsingSns, overLimit=$overLimit")
+
+        if (!BuildConfig.TEST_MODE && !isUsingSns) {
+            wasUsingSns = false
+            return
+        }
+
+        // SNSアプリを起動した瞬間を検知（wasUsingSns=false → isUsingSns=true）
+        val justStartedSns = !wasUsingSns && isUsingSns
+        wasUsingSns = isUsingSns
 
         when (mode) {
             MODE_URUSAI -> {
@@ -219,15 +234,17 @@ class UsageMonitorService : Service() {
                 showUrusaiNotification(totalMinutes)
             }
             else -> {
-                // 通常モード: 再通知間隔に従う（初回は即時）
+                // 通常モード: SNSアプリ起動直後、または再通知間隔経過後に通知
                 val now = System.currentTimeMillis()
                 val intervalMs = if (BuildConfig.TEST_MODE) {
                     notifIntervalMinutes * 1000L
                 } else {
                     notifIntervalMinutes * 60000L
                 }
-                if (alertCount == 0 || now - lastAlertTime >= intervalMs) {
+                // SNS起動直後、初回、または通知間隔経過時に通知
+                if (justStartedSns || alertCount == 0 || now - lastAlertTime >= intervalMs) {
                     val isFirst = alertCount == 0
+                    android.util.Log.d("SaboriMonitor", "Showing notification: justStartedSns=$justStartedSns, alertCount=$alertCount")
                     showAlertNotification(totalMinutes, forceFirst = isFirst)
                     lastAlertTime = now
                     alertCount++
@@ -289,29 +306,32 @@ class UsageMonitorService : Service() {
         val usageStatsManager = getSystemService(Context.USAGE_STATS_SERVICE) as UsageStatsManager
         val now = System.currentTimeMillis()
 
-        val calendar = Calendar.getInstance()
-        calendar.set(Calendar.HOUR_OF_DAY, 0)
-        calendar.set(Calendar.MINUTE, 0)
-        calendar.set(Calendar.SECOND, 0)
-        calendar.set(Calendar.MILLISECOND, 0)
-        val startOfDay = calendar.timeInMillis
+        // 直近30秒間のイベントのみ確認（より正確な現在状態の検出）
+        val recentTimeWindow = now - 30000L
 
-        val events = usageStatsManager.queryEvents(startOfDay, now)
+        val events = usageStatsManager.queryEvents(recentTimeWindow, now)
         val event = android.app.usage.UsageEvents.Event()
 
         val lastEventType = mutableMapOf<String, Int>()
+        val lastEventTime = mutableMapOf<String, Long>()
 
         while (events.hasNextEvent()) {
             events.getNextEvent(event)
             if (event.packageName in targetPackages) {
-                lastEventType[event.packageName] = event.eventType
+                // より新しいイベントで上書き
+                if (event.timeStamp >= (lastEventTime[event.packageName] ?: 0L)) {
+                    lastEventType[event.packageName] = event.eventType
+                    lastEventTime[event.packageName] = event.timeStamp
+                }
             }
         }
 
-        return lastEventType.values.any { type ->
+        val result = lastEventType.values.any { type ->
             type == android.app.usage.UsageEvents.Event.MOVE_TO_FOREGROUND ||
             type == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED
         }
+
+        return result
     }
 
     private fun updateForegroundNotification(currentMinutes: Int) {
