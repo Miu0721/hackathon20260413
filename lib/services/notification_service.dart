@@ -64,20 +64,25 @@ class NotificationService {
 
   /// FCMトークンを取得してサーバーに送信
   static Future<String?> registerToken() async {
-    // 現在のトークンを取得
-    final token = await _messaging.getToken();
-    if (token != null) {
-      print('FCM トークン: $token');
-      await _sendTokenToServer(token);
+    try {
+      // 初回起動直後は FIS/FCM 側が一時的に unavailable を返すことがある。
+      final token = await _messaging.getToken();
+      if (token != null) {
+        print('FCM トークン: $token');
+        await _sendTokenToServer(token);
+      }
+
+      _messaging.onTokenRefresh.listen((newToken) {
+        print('トークン更新: $newToken');
+        _sendTokenToServer(newToken);
+      });
+
+      return token;
+    } catch (e) {
+      print('FCM トークン取得失敗: $e');
     }
 
-    // トークンが更新されたときのリスナー
-    _messaging.onTokenRefresh.listen((newToken) {
-      print('トークン更新: $newToken');
-      _sendTokenToServer(newToken);
-    });
-
-    return token;
+    return null;
   }
 
   /// サーバーにトークンを送信
