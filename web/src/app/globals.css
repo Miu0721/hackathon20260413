@@ -1,0 +1,101 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f0f7f4;
+  --bg-soft: #e8f5e9;
+  --card: #ffffff;
+  --card-border: rgba(0, 0, 0, 0.06);
+  --text: #2d3436;
+  --text-secondary: #636e72;
+  --muted: #b2bec3;
+  --primary: #66bb6a;
+  --primary-soft: #a5d6a7;
+  --primary-bg: rgba(102, 187, 106, 0.1);
+  --accent-warm: #ffb74d;
+  --accent-coral: #ff8a80;
+  --success: #81c784;
+  --radius-xl: 24px;
+  --radius-lg: 20px;
+  --radius-md: 14px;
+  --shadow-card: 0 2px 16px rgba(0, 0, 0, 0.04), 0 1px 4px rgba(0, 0, 0, 0.03);
+  --shadow-float: 0 8px 32px rgba(0, 0, 0, 0.08), 0 2px 8px rgba(0, 0, 0, 0.04);
+  --shadow-bubble: 0 4px 20px rgba(102, 187, 106, 0.12);
+}
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--text);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  min-height: 100vh;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-card);
+}
+
+.chip {
+  background: var(--primary-bg);
+  color: var(--text);
+  border-radius: 12px;
+}
+
+.touch-scale {
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.touch-scale:active {
+  transform: scale(0.97);
+  box-shadow: var(--shadow-card);
+}
+
+.float-bounce {
+  animation: floatBounce 3s ease-in-out infinite;
+}
+
+@keyframes floatBounce {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.bubble-appear {
+  animation: bubbleIn 0.3s ease-out;
+}
+
+@keyframes bubbleIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.9) translateY(4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.rhino-wiggle {
+  animation: wiggle 0.4s ease-in-out;
+}
+
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0deg); }
+  25% { transform: rotate(-4deg); }
+  75% { transform: rotate(4deg); }
+}

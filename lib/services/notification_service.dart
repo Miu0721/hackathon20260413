@@ -50,19 +50,25 @@ class NotificationService {
 
   /// FCMトークンを取得
   static Future<String?> registerToken() async {
-    final token = await _messaging.getToken();
-    if (token != null) {
-      print('FCM トークン: $token');
-      await _sendTokenToServer(token);
+    try {
+      // 初回起動直後は FIS/FCM 側が一時的に unavailable を返すことがある。
+      final token = await _messaging.getToken();
+      if (token != null) {
+        print('FCM トークン: $token');
+        await _sendTokenToServer(token);
+      }
+
+      _messaging.onTokenRefresh.listen((newToken) {
+        print('トークン更新: $newToken');
+        _sendTokenToServer(newToken);
+      });
+
+      return token;
+    } catch (e) {
+      print('FCM トークン取得失敗: $e');
     }
 
-    // トークン更新リスナー
-    _messaging.onTokenRefresh.listen((newToken) {
-      print('トークン更新: $newToken');
-      _sendTokenToServer(newToken);
-    });
-
-    return token;
+    return null;
   }
 
   /// サーバーにトークンを送信（TODO: 実装）
@@ -106,13 +112,9 @@ class NotificationService {
       icon: '@mipmap/ic_launcher',
     );
 
-    _plugin.show(
-      notification.hashCode,
-      notification.title ?? 'お知らせ',
-      notification.body ?? '',
-      const NotificationDetails(android: androidDetails),
-      payload: jsonEncode(message.data),
-    );
+  /// Web用の通知表示（スタブ - Androidでは未使用）
+  static void _showWebNotification(String title, String body) {
+    print('Web通知はこのプラットフォームではサポートされていません: $title');
   }
 
   /// FCM通知タップ処理
