@@ -1,0 +1,177 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: Sabori App Backend - DynamoDB + Lambda + API Gateway
+
+Globals:
+  Function:
+    Runtime: python3.12
+    Timeout: 30
+    MemorySize: 256
+    Environment:
+      Variables:
+        RANKINGS_TABLE: !Ref RankingsTable
+        USAGE_TABLE: !Ref UsageTable
+        CHALLENGES_TABLE: !Ref ChallengesTable
+
+Resources:
+  # ── DynamoDB Tables ──
+  RankingsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-rankings
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: efficiencyScore
+          AttributeType: N
+        - AttributeName: weeklyTotalMinutes
+          AttributeType: N
+        - AttributeName: streakDays
+          AttributeType: N
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: score-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: efficiencyScore
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: minutes-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: weeklyTotalMinutes
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+        - IndexName: streak-index
+          KeySchema:
+            - AttributeName: userId
+              KeyType: HASH
+            - AttributeName: streakDays
+              KeyType: RANGE
+          Projection:
+            ProjectionType: ALL
+
+  UsageTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-usage
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: date
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: date
+          KeyType: RANGE
+
+  ChallengesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: sabori-challenges
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: userId
+          AttributeType: S
+        - AttributeName: challengeId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: userId
+          KeyType: HASH
+        - AttributeName: challengeId
+          KeyType: RANGE
+
+  # ── API Gateway ──
+  SaboriApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: prod
+      Cors:
+        AllowOrigin: "'*'"
+        AllowMethods: "'GET,POST,PUT,DELETE,OPTIONS'"
+        AllowHeaders: "'Content-Type'"
+
+  # ── Lambda Functions ──
+  GetRankingsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: rankings.get_rankings
+      Policies:
+        - DynamoDBReadPolicy:
+            TableName: !Ref RankingsTable
+      Events:
+        GetRankings:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /rankings
+            Method: GET
+
+  SubmitRankingFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: rankings.submit_ranking
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RankingsTable
+      Events:
+        SubmitRanking:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /rankings
+            Method: POST
+
+  SubmitUsageFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: usage.submit_usage
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref UsageTable
+      Events:
+        SubmitUsage:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /usage
+            Method: POST
+
+  SubmitChallengeFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      CodeUri: lambda/
+      Handler: challenges.submit_challenge
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ChallengesTable
+      Events:
+        SubmitChallenge:
+          Type: Api
+          Properties:
+            RestApiId: !Ref SaboriApi
+            Path: /challenges
+            Method: POST
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub 'https://${SaboriApi}.execute-api.${AWS::Region}.amazonaws.com/prod'
+  RankingsTableName:
+    Value: !Ref RankingsTable
+  UsageTableName:
+    Value: !Ref UsageTable
+  ChallengesTableName:
+    Value: !Ref ChallengesTable
