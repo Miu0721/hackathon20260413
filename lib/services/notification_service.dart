@@ -1,14 +1,11 @@
-import 'dart:convert';
 import 'dart:math';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import '../constants/app_constants.dart';
 
-/// 通知サービス（Android専用 + FCM）
+/// 通知サービス（ローカル通知のみ・Android専用）
 class NotificationService {
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
-  static final FirebaseMessaging _messaging = FirebaseMessaging.instance;
   static final _random = Random();
 
   /// 初期化
@@ -21,117 +18,19 @@ class NotificationService {
       initSettings,
       onDidReceiveNotificationResponse: (response) {
         print('通知タップ: ${response.payload}');
-        _handleNotificationTap(response.payload);
       },
     );
   }
 
   /// 通知権限リクエスト
   static Future<bool> requestPermission() async {
-    // FCM権限
-    final settings = await _messaging.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    final granted =
-        settings.authorizationStatus == AuthorizationStatus.authorized;
-
-    // Android ローカル通知権限
     final android = _plugin.resolvePlatformSpecificImplementation<
         AndroidFlutterLocalNotificationsPlugin>();
     if (android != null) {
-      await android.requestNotificationsPermission();
+      final granted = await android.requestNotificationsPermission();
+      return granted ?? false;
     }
-
-    return granted;
-  }
-
-  /// FCMトークンを取得
-  static Future<String?> registerToken() async {
-    final token = await _messaging.getToken();
-    if (token != null) {
-      print('FCM トークン: $token');
-      await _sendTokenToServer(token);
-    }
-
-    // トークン更新リスナー
-    _messaging.onTokenRefresh.listen((newToken) {
-      print('トークン更新: $newToken');
-      _sendTokenToServer(newToken);
-    });
-
-    return token;
-  }
-
-  /// サーバーにトークンを送信（TODO: 実装）
-  static Future<void> _sendTokenToServer(String token) async {
-    // TODO: APIエンドポイントに送信
-    print('トークン送信（未実装）: $token');
-  }
-
-  /// FCM通知リスナーを設定
-  static Future<void> setupFCMListeners() async {
-    // フォアグラウンド受信
-    FirebaseMessaging.onMessage.listen((message) {
-      print('フォアグラウンド受信: ${message.notification?.title}');
-      _showNotificationFromRemote(message);
-    });
-
-    // バックグラウンド → タップで復帰
-    FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      print('通知タップで復帰: ${message.data}');
-      _handleRemoteNotificationTap(message);
-    });
-
-    // 終了状態 → タップで起動
-    final initialMessage = await _messaging.getInitialMessage();
-    if (initialMessage != null) {
-      _handleRemoteNotificationTap(initialMessage);
-    }
-  }
-
-  /// FCM通知をローカル通知として表示
-  static void _showNotificationFromRemote(RemoteMessage message) {
-    final notification = message.notification;
-    if (notification == null) return;
-
-    const androidDetails = AndroidNotificationDetails(
-      'fcm_channel',
-      'プッシュ通知',
-      channelDescription: 'サーバーからのプッシュ通知',
-      importance: Importance.high,
-      priority: Priority.high,
-      icon: '@mipmap/ic_launcher',
-    );
-
-    _plugin.show(
-      notification.hashCode,
-      notification.title ?? 'お知らせ',
-      notification.body ?? '',
-      const NotificationDetails(android: androidDetails),
-      payload: jsonEncode(message.data),
-    );
-  }
-
-  /// FCM通知タップ処理
-  static void _handleRemoteNotificationTap(RemoteMessage message) {
-    final type = message.data['type'];
-    print('通知タイプ: $type');
-    // TODO: 画面遷移
-  }
-
-  /// ローカル通知タップ処理
-  static void _handleNotificationTap(String? payload) {
-    if (payload == null) return;
-    try {
-      final data = jsonDecode(payload) as Map<String, dynamic>;
-      print('通知データ: $data');
-      // TODO: 画面遷移
-    } catch (e) {
-      print('エラー: $e');
-    }
+    return true;
   }
 
   /// サイの警告通知

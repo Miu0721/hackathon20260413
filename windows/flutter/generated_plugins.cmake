@@ -5,7 +5,6 @@
 list(APPEND FLUTTER_PLUGIN_LIST
   amplify_db_common
   audioplayers_windows
-  firebase_core
   permission_handler_windows
 )
 
