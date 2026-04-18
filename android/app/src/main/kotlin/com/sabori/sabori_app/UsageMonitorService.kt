@@ -197,13 +197,16 @@ class UsageMonitorService : Service() {
 
     private fun checkUsageAndNotify() {
         val totalMinutes = getTodayTotalUsageMinutes()
+        android.util.Log.d("SaboriMonitor", "=== checkUsageAndNotify: totalMinutes=$totalMinutes, limit=$timeLimitMinutes, mode=$mode, TEST_MODE=${BuildConfig.TEST_MODE}")
 
         updateForegroundNotification(totalMinutes)
 
         val overLimit = totalMinutes >= timeLimitMinutes
         cachedOverLimit = overLimit
+        android.util.Log.d("SaboriMonitor", "overLimit=$overLimit")
 
         if (!overLimit) {
+            android.util.Log.d("SaboriMonitor", "Not over limit, skipping")
             wasUsingSns = false
             return
         }
@@ -217,9 +220,10 @@ class UsageMonitorService : Service() {
 
         // 本番モード: SNSアプリ使用中のみ通知
         val isUsingSns = isCurrentlyUsingSns()
-        android.util.Log.d("SaboriMonitor", "isUsingSns=$isUsingSns, wasUsingSns=$wasUsingSns, overLimit=$overLimit")
+        android.util.Log.d("SaboriMonitor", "isUsingSns=$isUsingSns, wasUsingSns=$wasUsingSns, TEST_MODE=${BuildConfig.TEST_MODE}")
 
         if (!BuildConfig.TEST_MODE && !isUsingSns) {
+            android.util.Log.d("SaboriMonitor", "Production mode and not using SNS, skipping")
             wasUsingSns = false
             return
         }
@@ -227,9 +231,11 @@ class UsageMonitorService : Service() {
         // SNSアプリを起動した瞬間を検知（wasUsingSns=false → isUsingSns=true）
         val justStartedSns = !wasUsingSns && isUsingSns
         wasUsingSns = isUsingSns
+        android.util.Log.d("SaboriMonitor", "justStartedSns=$justStartedSns")
 
         when (mode) {
             MODE_URUSAI -> {
+                android.util.Log.d("SaboriMonitor", "URUSAI mode: showing notification")
                 // うるサイモード: 約3秒ごとに通知（1秒はAndroidレート制限で抑制されるため）
                 showUrusaiNotification(totalMinutes)
             }
@@ -241,13 +247,18 @@ class UsageMonitorService : Service() {
                 } else {
                     notifIntervalMinutes * 60000L
                 }
+                val elapsed = now - lastAlertTime
+                android.util.Log.d("SaboriMonitor", "Normal mode: alertCount=$alertCount, elapsed=${elapsed}ms, intervalMs=${intervalMs}ms")
+
                 // SNS起動直後、初回、または通知間隔経過時に通知
-                if (justStartedSns || alertCount == 0 || now - lastAlertTime >= intervalMs) {
+                if (justStartedSns || alertCount == 0 || elapsed >= intervalMs) {
                     val isFirst = alertCount == 0
-                    android.util.Log.d("SaboriMonitor", "Showing notification: justStartedSns=$justStartedSns, alertCount=$alertCount")
+                    android.util.Log.d("SaboriMonitor", "✅ Showing notification: justStartedSns=$justStartedSns, alertCount=$alertCount")
                     showAlertNotification(totalMinutes, forceFirst = isFirst)
                     lastAlertTime = now
                     alertCount++
+                } else {
+                    android.util.Log.d("SaboriMonitor", "⏳ Waiting for interval: ${(intervalMs - elapsed) / 1000}s remaining")
                 }
             }
         }
