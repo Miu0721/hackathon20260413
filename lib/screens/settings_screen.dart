@@ -7,6 +7,7 @@ import '../services/monitor_service.dart';
 import '../services/notification_service.dart';
 import '../services/usage_stats_service.dart';
 import '../services/ranking_sync_service.dart';
+import '../services/firebase_service.dart';
 import 'login_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -206,6 +207,60 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
 
+          const SizedBox(height: 12),
+
+          // データ同期確認
+          Center(
+            child: OutlinedButton.icon(
+              onPressed: () async {
+                final userId = FirebaseService.currentUserId;
+                final rankings = await FirebaseService.getRankingsByScore(limit: 10);
+
+                if (context.mounted) {
+                  showDialog(
+                    context: context,
+                    builder: (context) => AlertDialog(
+                      title: const Text('データ同期状態 📊'),
+                      content: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text('あなたのID:\n$userId\n', style: const TextStyle(fontSize: 11)),
+                            const Divider(),
+                            Text('Firestoreに${rankings.length}人登録済み'),
+                            const SizedBox(height: 8),
+                            ...rankings.map((user) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 2),
+                              child: Text(
+                                user.userId == userId
+                                    ? '👤 ${user.displayName} (あなた)\nスコア: ${user.efficiencyScore.toStringAsFixed(1)}'
+                                    : '${user.displayName}\nスコア: ${user.efficiencyScore.toStringAsFixed(1)}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: user.userId == userId ? FontWeight.bold : FontWeight.normal,
+                                  color: user.userId == userId ? primaryColor : null,
+                                ),
+                              ),
+                            )),
+                          ],
+                        ),
+                      ),
+                      actions: [
+                        TextButton(
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('閉じる'),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+              },
+              icon: const Icon(Icons.sync),
+              label: const Text('データ同期状態を確認'),
+            ),
+          ),
+
           const SizedBox(height: 24),
 
           // サウンド設定
@@ -218,6 +273,21 @@ class SettingsScreen extends ConsumerWidget {
               activeColor: primaryColor,
               onChanged: (_) {
                 ref.read(soundEnabledProvider.notifier).toggle();
+              },
+            ),
+          ),
+
+          const SizedBox(height: 24),
+
+          // ユーザー名設定
+          _SectionTitle(title: '👤 ユーザー名設定'),
+          Card(
+            child: ListTile(
+              title: const Text('表示名'),
+              subtitle: Text(ref.watch(displayNameProvider)),
+              trailing: const Icon(Icons.edit),
+              onTap: () {
+                _showNameDialog(context, ref);
               },
             ),
           ),
@@ -369,6 +439,43 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+void _showNameDialog(BuildContext context, WidgetRef ref) {
+  final controller = TextEditingController(text: ref.read(displayNameProvider));
+
+  showDialog(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('表示名を変更'),
+      content: TextField(
+        controller: controller,
+        decoration: const InputDecoration(
+          labelText: 'ランキングに表示される名前',
+          hintText: '例: サイ太郎',
+        ),
+        maxLength: 20,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('キャンセル'),
+        ),
+        TextButton(
+          onPressed: () {
+            final newName = controller.text.trim();
+            if (newName.isNotEmpty) {
+              ref.read(displayNameProvider.notifier).setName(newName);
+              // 即座にランキングを同期
+              RankingSyncService.syncUserData(ref);
+            }
+            Navigator.pop(context);
+          },
+          child: const Text('保存'),
+        ),
+      ],
+    ),
+  );
 }
 
 class _SectionTitle extends StatelessWidget {

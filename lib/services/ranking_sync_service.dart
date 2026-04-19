@@ -36,7 +36,14 @@ class RankingSyncService {
         return false;
       }
 
-      final displayName = ref.read(displayNameProvider);
+      // 表示名を取得（設定されていない場合はユーザーIDから生成）
+      var displayName = ref.read(displayNameProvider);
+      if (displayName == 'あなた' || displayName.isEmpty) {
+        // ユーザーIDの最後の6文字を使用してユニークな名前を生成
+        final suffix = userId.length > 6 ? userId.substring(userId.length - 6) : userId;
+        displayName = 'ユーザー_$suffix';
+      }
+
       final streakDays = ref.read(challengeProvider.notifier).streakDays;
 
       // 週の使用時間を計算
