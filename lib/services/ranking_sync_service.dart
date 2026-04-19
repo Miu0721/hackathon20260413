@@ -36,12 +36,10 @@ class RankingSyncService {
         return false;
       }
 
-      // 表示名を取得（設定されていない場合はユーザーIDから生成）
+      // 表示名を取得（設定されていない場合は「名前未設定」）
       var displayName = ref.read(displayNameProvider);
       if (displayName == 'あなた' || displayName.isEmpty) {
-        // ユーザーIDの最後の6文字を使用してユニークな名前を生成
-        final suffix = userId.length > 6 ? userId.substring(userId.length - 6) : userId;
-        displayName = 'ユーザー_$suffix';
+        displayName = '名前未設定';
       }
 
       final streakDays = ref.read(challengeProvider.notifier).streakDays;
