@@ -10,6 +10,7 @@ import 'constants/app_constants.dart';
 import 'providers/app_providers.dart';
 import 'services/notification_service.dart';
 import 'services/firebase_service.dart';
+import 'services/auth_service.dart';
 import 'screens/home_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/analysis_screen.dart';
@@ -334,7 +335,12 @@ class _AuthWrapperState extends State<AuthWrapper> {
       if (!Amplify.isConfigured) {
         await _configureAmplify();
       }
-      await Amplify.Auth.getCurrentUser();
+      final user = await Amplify.Auth.getCurrentUser();
+
+      // CognitoユーザーIDをSharedPreferencesに保存（WearOS連携用）
+      await AuthService.saveCognitoUserId(user.userId);
+      print('Cognito User ID saved for WearOS: ${user.userId}');
+
       setState(() { _isSignedIn = true; _isLoading = false; });
     } catch (_) {
       setState(() { _isSignedIn = false; _isLoading = false; });

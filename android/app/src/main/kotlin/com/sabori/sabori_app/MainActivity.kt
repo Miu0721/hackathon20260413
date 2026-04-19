@@ -5,6 +5,7 @@ import android.app.usage.UsageStatsManager
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.preference.PreferenceManager
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -14,6 +15,7 @@ import java.util.Calendar
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.sabori.app/usage_stats"
     private val MONITOR_CHANNEL = "com.sabori.app/monitor"
+    private val AUTH_CHANNEL = "com.sabori.app/auth"
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -73,6 +75,41 @@ class MainActivity : FlutterActivity() {
                 }
             }
         }
+
+        // 認証チャンネル（WearOS連携用）
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, AUTH_CHANNEL).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saveCognitoUserId" -> {
+                    val userId = call.argument<String>("userId")
+                    if (userId != null) {
+                        saveCognitoUserId(userId)
+                        result.success(true)
+                    } else {
+                        result.error("INVALID_ARGUMENT", "userId is null", null)
+                    }
+                }
+                "getCognitoUserId" -> {
+                    val userId = getCognitoUserId()
+                    result.success(userId)
+                }
+                else -> {
+                    result.notImplemented()
+                }
+            }
+        }
+    }
+
+    private fun saveCognitoUserId(userId: String) {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        prefs.edit()
+            .putString("cognito_user_id", userId)
+            .apply()
+        android.util.Log.d("MainActivity", "Saved Cognito User ID: $userId")
+    }
+
+    private fun getCognitoUserId(): String? {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(this)
+        return prefs.getString("cognito_user_id", null)
     }
 
     private fun hasUsageStatsPermission(): Boolean {
