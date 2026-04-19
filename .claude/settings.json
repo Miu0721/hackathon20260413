@@ -1,7 +1,12 @@
 {
   "permissions": {
     "allow": [
-      "Bash(git commit -m ' *)"
+      "Bash(git commit -m ' *)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb -s emulator-5556 logcat -d)",
+      "Read(//Users/gotorius/**)"
+    ],
+    "additionalDirectories": [
+      "/Users/gotorius/hackathon20260413/lib/services"
     ]
   }
 }

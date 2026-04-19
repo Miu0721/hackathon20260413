@@ -75,15 +75,30 @@ class RankingSyncService {
       efficiencyScore += (streakDays * 0.5).clamp(0, 20);
       if (efficiencyScore > 100) efficiencyScore = 100;
 
-      print('[RankingSync] Syncing data - Name: $displayName, Score: $efficiencyScore, Minutes: $weeklyMinutes, Streak: $streakDays');
+      // 今日の使用時間を計算（WearOS用）
+      final today = DateTime.now();
+      final todayStart = DateTime(today.year, today.month, today.day);
+      int todayMinutes = 0;
+      for (final usage in usages) {
+        if (usage.date.isAfter(todayStart) ||
+            (usage.date.year == today.year &&
+             usage.date.month == today.month &&
+             usage.date.day == today.day)) {
+          todayMinutes += usage.usageTime.inMinutes;
+        }
+      }
 
-      // Firestoreに送信
+      print('[RankingSync] Syncing data - Name: $displayName, Score: $efficiencyScore, Weekly: ${weeklyMinutes}min, Today: ${todayMinutes}min, Streak: $streakDays');
+
+      // Firestoreに送信（ランキング + WearOS用データ）
       final success = await FirebaseService.updateUserRanking(
         userId: userId,
         displayName: displayName.isEmpty ? 'ユーザー' : displayName,
         weeklyTotalMinutes: weeklyMinutes,
         streakDays: streakDays,
         efficiencyScore: efficiencyScore,
+        todayTotalMinutes: todayMinutes,
+        timeLimitMinutes: timeLimit,
       );
 
       print('[RankingSync] Update result: $success');

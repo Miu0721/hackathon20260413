@@ -24,22 +24,33 @@ class FirebaseService {
     return _auth.currentUser;
   }
 
-  /// ユーザーデータをFirestoreに保存/更新
+  /// ユーザーデータをFirestoreに保存/更新（ランキング + WearOS用リアルタイムデータ）
   static Future<bool> updateUserRanking({
     required String userId,
     required String displayName,
     required int weeklyTotalMinutes,
     required int streakDays,
     required double efficiencyScore,
+    int? todayTotalMinutes,
+    int? timeLimitMinutes,
   }) async {
     try {
-      await _firestore.collection('users').doc(userId).set({
+      final data = {
         'displayName': displayName,
         'weeklyTotalMinutes': weeklyTotalMinutes,
         'streakDays': streakDays,
         'efficiencyScore': efficiencyScore,
         'lastUpdated': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true));
+      };
+
+      // WearOS用のリアルタイムデータも追加
+      if (todayTotalMinutes != null && timeLimitMinutes != null) {
+        data['todayTotalMinutes'] = todayTotalMinutes;
+        data['timeLimitMinutes'] = timeLimitMinutes;
+        data['usageRate'] = (todayTotalMinutes / timeLimitMinutes * 100).clamp(0.0, 100.0);
+      }
+
+      await _firestore.collection('users').doc(userId).set(data, SetOptions(merge: true));
       return true;
     } catch (e) {
       print('Failed to update user ranking: $e');
