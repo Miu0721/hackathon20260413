@@ -9,10 +9,39 @@ import '../providers/app_providers.dart';
 import '../services/analytics_service.dart';
 import '../widgets/common_widgets.dart';
 
-/// 分析データプロバイダー（デモデータ → 将来はDBから取得）
+/// 分析データプロバイダー（実際の使用データから生成）
 final analyticsDataProvider = Provider<List<DailyUsageSummary>>((ref) {
-  // TODO: DB接続後は DynamoDB/AppSync からフェッチに差し替え
-  return AnalyticsService.generateDemoData(days: 30);
+  final usageData = ref.watch(usageDataProvider);
+
+  // 実際の使用データを日別に集計
+  final Map<String, int> dailyTotals = {};
+
+  for (final usage in usageData) {
+    final dateKey = '${usage.date.year}-${usage.date.month.toString().padLeft(2, '0')}-${usage.date.day.toString().padLeft(2, '0')}';
+    dailyTotals[dateKey] = (dailyTotals[dateKey] ?? 0) + usage.usageTime.inMinutes;
+  }
+
+  // 過去7日分のデータを生成（データがない日は0分）
+  final now = DateTime.now();
+  final List<DailyUsageSummary> summaries = [];
+
+  for (int i = 6; i >= 0; i--) {
+    final date = DateTime(now.year, now.month, now.day).subtract(Duration(days: i));
+    final dateKey = '${date.year}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
+    final totalMinutes = dailyTotals[dateKey] ?? 0;
+
+    summaries.add(DailyUsageSummary(
+      date: date,
+      totalMinutes: totalMinutes,
+      sessionCount: 0, // 簡易版ではセッション数は省略
+      overLimitCount: totalMinutes > ref.watch(timeLimitProvider) ? 1 : 0,
+      appMinutes: {}, // 簡易版ではアプリ別内訳は省略
+      appSessionCounts: {}, // アプリ別セッション数も省略
+      hourlyMinutes: {}, // 時間別内訳も省略
+    ));
+  }
+
+  return summaries;
 });
 
 /// 分析レポートプロバイダー

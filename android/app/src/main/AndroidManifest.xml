@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+    xmlns:tools="http://schemas.android.com/tools"
+    android:sharedUserId="com.sabori.shared">
 
     <!-- 使用統計アクセス権限 -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"

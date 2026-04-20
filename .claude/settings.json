@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git commit -m ' *)",
+      "Bash(~/Library/Android/sdk/platform-tools/adb -s emulator-5556 logcat -d)",
+      "Read(//Users/gotorius/**)",
+      "Bash(git rm *)",
+      "Bash(git commit *)",
+      "Bash(adb -s emulator-5556 shell \"run-as com.sabori.sabori_app cat /data/data/com.sabori.sabori_app/shared_prefs/FlutterSharedPreferences.xml\")",
+      "Bash(adb -s emulator-5556 logcat -c)",
+      "Bash(adb -s emulator-5556 shell am force-stop com.sabori.sabori_app)",
+      "Bash(adb -s emulator-5556 shell am start -n com.sabori.sabori_app/.MainActivity)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 logcat -d)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 logcat -c)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 shell dumpsys activity activities)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 shell dumpsys window windows)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 shell am force-stop com.sabori.sabori_app)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 shell am start -n com.sabori.sabori_app/.MainActivity)",
+      "Bash(flutter build *)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5556 install -r /Users/gotorius/hackathon20260413/build/app/outputs/flutter-apk/app-debug.apk)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5554 logcat -c)",
+      "Bash(/Users/gotorius/Library/Android/sdk/platform-tools/adb -s emulator-5554 shell pm list packages -3)"
+    ],
+    "additionalDirectories": [
+      "/Users/gotorius/hackathon20260413/lib/services"
+    ]
+  }
+}

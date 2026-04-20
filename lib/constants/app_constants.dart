@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 /// テスト時は true にすると制限時間スライダーが 1〜45分（1分刻み）になります
 /// 本番リリース前に false に戻してください
-const bool kTestMode = true;
+const bool kTestMode = false;
 
 /// テストモード用スライダー設定
 const double kTimeLimitMin = kTestMode ? 1.0 : 10.0;
@@ -103,7 +103,7 @@ const urusaiMessages = [
 ];
 
 /// デフォルト制限時間（分）
-const int defaultTimeLimitMinutes = 30;
+const int defaultTimeLimitMinutes = 180;
 
 /// デフォルト通知間隔（分）
 const int defaultNotificationIntervalMinutes = 5;

@@ -37,7 +37,7 @@ android {
         versionCode = flutter.versionCode
         versionName = flutter.versionName
         // テスト時は true。本番リリース前に false に戻すこと
-        buildConfigField("boolean", "TEST_MODE", "true")
+        buildConfigField("boolean", "TEST_MODE", "false")
     }
 
     buildTypes {

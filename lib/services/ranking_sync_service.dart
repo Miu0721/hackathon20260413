@@ -9,13 +9,16 @@ class RankingSyncService {
 
   /// 定期同期を開始（10分ごと）
   static void startPeriodicSync(WidgetRef ref) {
+    print('[RankingSync] Starting periodic sync service');
     _syncTimer?.cancel();
 
     _syncTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      print('[RankingSync] Periodic sync triggered');
       syncUserData(ref);
     });
 
     // 初回同期
+    print('[RankingSync] Triggering initial sync');
     syncUserData(ref);
   }
 
@@ -36,7 +39,12 @@ class RankingSyncService {
         return false;
       }
 
-      final displayName = ref.read(displayNameProvider);
+      // 表示名を取得（設定されていない場合は「名前未設定」）
+      var displayName = ref.read(displayNameProvider);
+      if (displayName == 'あなた' || displayName.isEmpty) {
+        displayName = '名前未設定';
+      }
+
       final streakDays = ref.read(challengeProvider.notifier).streakDays;
 
       // 週の使用時間を計算
@@ -70,15 +78,30 @@ class RankingSyncService {
       efficiencyScore += (streakDays * 0.5).clamp(0, 20);
       if (efficiencyScore > 100) efficiencyScore = 100;
 
-      print('[RankingSync] Syncing data - Name: $displayName, Score: $efficiencyScore, Minutes: $weeklyMinutes, Streak: $streakDays');
+      // 今日の使用時間を計算（WearOS用）
+      final today = DateTime.now();
+      final todayStart = DateTime(today.year, today.month, today.day);
+      int todayMinutes = 0;
+      for (final usage in usages) {
+        if (usage.date.isAfter(todayStart) ||
+            (usage.date.year == today.year &&
+             usage.date.month == today.month &&
+             usage.date.day == today.day)) {
+          todayMinutes += usage.usageTime.inMinutes;
+        }
+      }
 
-      // Firestoreに送信
+      print('[RankingSync] Syncing data - Name: $displayName, Score: $efficiencyScore, Weekly: ${weeklyMinutes}min, Today: ${todayMinutes}min, Streak: $streakDays');
+
+      // Firestoreに送信（ランキング + WearOS用データ）
       final success = await FirebaseService.updateUserRanking(
         userId: userId,
         displayName: displayName.isEmpty ? 'ユーザー' : displayName,
         weeklyTotalMinutes: weeklyMinutes,
         streakDays: streakDays,
         efficiencyScore: efficiencyScore,
+        todayTotalMinutes: todayMinutes,
+        timeLimitMinutes: timeLimit,
       );
 
       print('[RankingSync] Update result: $success');
