@@ -9,13 +9,16 @@ class RankingSyncService {
 
   /// 定期同期を開始（10分ごと）
   static void startPeriodicSync(WidgetRef ref) {
+    print('[RankingSync] Starting periodic sync service');
     _syncTimer?.cancel();
 
     _syncTimer = Timer.periodic(const Duration(minutes: 10), (_) {
+      print('[RankingSync] Periodic sync triggered');
       syncUserData(ref);
     });
 
     // 初回同期
+    print('[RankingSync] Triggering initial sync');
     syncUserData(ref);
   }
 

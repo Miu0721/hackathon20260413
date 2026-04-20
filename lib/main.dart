@@ -32,6 +32,9 @@ Future<void> _configureAmplify() async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // SharedPreferencesを先に初期化
+  final prefs = await SharedPreferences.getInstance();
+
   // Firebase初期化（必須・同期）
   try {
     await Firebase.initializeApp(
@@ -46,15 +49,20 @@ void main() async {
   // Firebase匿名ログイン（ランキング機能で必要）
   try {
     await FirebaseService.signInAnonymously();
-    print('Firebase user signed in: ${FirebaseService.currentUserId}');
+    final firebaseUserId = FirebaseService.currentUserId;
+    print('Firebase user signed in: $firebaseUserId');
+
+    // Firebase UIDをSharedPreferencesに保存（WearOS連携用）
+    if (firebaseUserId != null) {
+      prefs.setString('cognito_user_id', firebaseUserId);
+      print('Firebase UID saved for WearOS: $firebaseUserId');
+    }
   } catch (e) {
     print('Firebase sign-in error: $e');
   }
 
   // Amplify初期化も同期的に行う（認証チェックで必要なため）
   await _configureAmplify();
-
-  final prefs = await SharedPreferences.getInstance();
 
   runApp(
     ProviderScope(
